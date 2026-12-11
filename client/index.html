@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" class="bg-gray-50 text-gray-900 min-h-screen min-h-[100dvh]" style="background-color: #f9fafb; background-color: var(--bg-app, #f9fafb);">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111827" />
+    <meta name="theme-color" content="#f9fafb" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%239333ea'/%3E%3Cstop offset='100%25' stop-color='%23db2777'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Crect x='0.5' y='0.5' width='31' height='31' rx='7.5' fill='none' stroke='%23ffffff' stroke-opacity='0.22'/%3E%3Cg transform='translate(4 4)' fill='none'%3E%3Cpath d='M3.5 7A2.5 2.5 0 0 1 6 4.5h12A2.5 2.5 0 0 1 20.5 7v2.4a2.6 2.6 0 0 0 0 5.2V17a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17v-2.4a2.6 2.6 0 0 0 0-5.2V7Z' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M8.25 16.25V11.5a3.75 3.75 0 0 1 7.5 0v4.75' stroke='%23fff' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M6.75 16.25h10.5' stroke='%23fff' stroke-width='1.65' stroke-linecap='round'/%3E%3Cpath d='M12 9.65l.68 1.67 1.67.68-1.67.68L12 14.35l-.68-1.67-1.67-.68 1.67-.68L12 9.65Z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E" />
+    <title>Frontrow — Your pass to the rooms where culture happens.</title>
+    <script>
+      (function() {
+        try {
+          var authUser = JSON.parse(localStorage.getItem('authUser') || 'null');
+          var guestPrefs = JSON.parse(localStorage.getItem('guestPreferences') || 'null');
+          var theme = (authUser && authUser.settings && authUser.settings.preferences && authUser.settings.preferences.theme) ||
+                      (guestPrefs && guestPrefs.theme) ||
+                      'system';
+          var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          if (isDark) {
+            root.classList.add('dark');
+            root.setAttribute('data-theme', 'dark');
+            root.style.colorScheme = 'dark';
+            root.style.backgroundColor = '#111827';
+          } else {
+            root.classList.remove('dark');
+            root.setAttribute('data-theme', 'light');
+            root.style.colorScheme = 'light';
+            root.style.backgroundColor = '#f9fafb';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-gray-50 text-gray-900 min-h-screen min-h-[100dvh]" style="background-color: #f9fafb; background-color: var(--bg-app, #f9fafb); margin: 0; padding: 0;">
+    <div id="root" class="min-h-screen min-h-[100dvh] flex flex-col bg-gray-50" style="background-color: #f9fafb; background-color: var(--bg-app, #f9fafb);"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
