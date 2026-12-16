@@ -167,7 +167,7 @@ High-resolution architectural wireframes from [`docs/assets/`](docs/assets/) are
 ## Folder Structure
 
 ```text
-Online-Event-Booking-and-Management/
+Frontrow/
 ├── client/                      # Frontend Application (React 19 + Vite Rolldown)
 │   ├── public/                  # Static assets (hero-bg.jpg, live captures in assets/)
 │   ├── src/
@@ -222,8 +222,8 @@ Online-Event-Booking-and-Management/
 
 ### 2. Clone & Install Dependencies
 ```bash
-git clone https://github.com/Nilesh-Somani/Online-Event-Booking-and-Management.git
-cd Online-Event-Booking-and-Management
+git clone https://github.com/Nilesh-Somani/Frontrow.git
+cd Frontrow
 
 # Install root, server, and client workspace dependencies
 npm install

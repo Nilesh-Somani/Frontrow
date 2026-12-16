@@ -75,7 +75,7 @@ export default function Footer() {
             { label: "About Project", value: "/about-project" },
             { label: "Features", value: "/features" },
             { label: "Architecture", value: "/architecture" },
-            { label: "GitHub Repo", value: "https://github.com/Nilesh-Somani/Online-Event-Booking-and-Management" },
+            { label: "GitHub Repo", value: "https://github.com/Nilesh-Somani/Frontrow" },
         ],
         []
     );

@@ -10,7 +10,7 @@
 
 ### 1.1 Root Configuration & Deployment
 ```text
-Online-Event-Booking-and-Management/
+Frontrow/
 ├── client/                      # React 19 + Vite (Rolldown) Frontend Workspace
 ├── server/                      # Node.js ESM + Express Backend Workspace
 ├── docs/                        # System, API, Database, Security, Testing & Wireframe Docs

@@ -25,7 +25,7 @@ Before installing, ensure your environment meets the following requirements:
 ## 2. Repository Architecture
 
 ```text
-Online-Event-Booking-and-Management/
+Frontrow/
 ├── client/              # React 19 Frontend (Vite Rolldown + React Router v6)
 ├── server/              # Node.js ESM + Express Backend
 ├── docs/                # Architecture, API, Database, Security, Testing & Wireframe Docs
@@ -146,8 +146,8 @@ VITE_RAZORPAY_KEY_ID=rzp_test_placeholder_key
 
 ### Step 1: Clone the Repository
 ```bash
-git clone https://github.com/Nilesh-Somani/Online-Event-Booking-and-Management.git
-cd Online-Event-Booking-and-Management
+git clone https://github.com/Nilesh-Somani/Frontrow.git
+cd Frontrow
 ```
 
 ### Step 2: Install Dependencies
