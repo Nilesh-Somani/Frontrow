@@ -8,8 +8,9 @@
 [![MongoDB](https://img.shields.io/badge/MongoDB-6%2B-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Automated Tests](https://img.shields.io/badge/Automated%20Tests-258%20Passing-brightgreen)](docs/TESTING.md)
+[![CI](https://github.com/Nilesh-Somani/Frontrow/actions/workflows/ci.yml/badge.svg)](https://github.com/Nilesh-Somani/Frontrow/actions/workflows/ci.yml)
 [![Render Ready](https://img.shields.io/badge/Render-Ready-46E3B7?logo=render&logoColor=white)](render.yaml)
-[![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](#license)
+[![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 An enterprise-grade, full-stack monorepo platform built for high-concurrency event ticketing, **zero-overbooking atomic checkout**, **AES-256-GCM encrypted QR admission passes**, **WebAuthn Passkeys & 2FA**, **10-domain granular RBAC**, and **real-time SSE + WebRTC notifications**.
 
@@ -431,9 +432,11 @@ Deploys both the built React SPA and Express API from one container using [`Dock
 - [Notification & WebRTC System](docs/NOTIFICATION_SYSTEM.md)
 - [Setup & Installation Guide](docs/SETUP.md)
 - [Testing Strategy & QA Guide](docs/TESTING.md)
+- [Contributing Guidelines](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
 
 ---
 
 ## License
 
-This project is licensed under the MIT License. See [`package.json`](package.json) and repository terms for details.
+This project is licensed under the MIT License. See [`LICENSE`](LICENSE) and [`package.json`](package.json) for details.

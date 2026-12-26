@@ -1,6 +1,32 @@
 {
   "name": "frontrow-monorepo",
+  "version": "1.0.0",
+  "description": "Frontrow: Full-stack event booking and ticketing platform with atomic reservations, Razorpay/Stripe, AES-256-GCM QR passes, WebAuthn Passkeys, and 10-domain RBAC.",
   "private": true,
+  "license": "MIT",
+  "author": "Nilesh Somani",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nilesh-Somani/Frontrow.git"
+  },
+  "homepage": "https://frontrow-web-ti7x.onrender.com",
+  "keywords": [
+    "frontrow",
+    "event-management",
+    "ticketing",
+    "react",
+    "nodejs",
+    "express",
+    "mongodb",
+    "razorpay",
+    "stripe",
+    "webauthn",
+    "qr-code",
+    "rbac"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "workspaces": [
     "client",
     "server"

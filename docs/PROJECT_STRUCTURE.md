@@ -11,14 +11,19 @@
 ### 1.1 Root Configuration & Deployment
 ```text
 Frontrow/
-├── .github/workflows/keep-alive.yml # Scheduled Render keep-alive health ping workflow
+├── .github/workflows/
+│   ├── ci.yml                   # GitHub Actions CI pipeline (server & client tests, lint, build)
+│   └── keep-alive.yml           # Scheduled Render keep-alive health ping workflow
 ├── client/                      # React 19 + Vite (Rolldown) Frontend Workspace
 ├── server/                      # Node.js ESM + Express Backend Workspace
 ├── docs/                        # System, API, Database, Security, Testing & Wireframe Docs
+├── CONTRIBUTING.md              # Contribution guidelines, coding standards & local QA workflow
 ├── Dockerfile                   # Single-container production image (Chromium + SERVE_CLIENT=true)
-├── render.yaml                  # Render Blueprint (Split: frontrow-api + frontrow-web)
+├── LICENSE                      # MIT License
 ├── package.json                 # Root npm workspaces & concurrent dev/build scripts
-└── README.md                    # Primary repository entry point
+├── README.md                    # Primary repository entry point
+├── render.yaml                  # Render Blueprint (Split: frontrow-api + frontrow-web)
+└── SECURITY.md                  # Security architecture overview & vulnerability reporting policy
 ```
 
 ---
