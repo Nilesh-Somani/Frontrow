@@ -29,8 +29,8 @@ const errorLogSchema = new mongoose.Schema(
 
         environment: {
             type: String,
-            enum: ["development", "staging", "production"],
-            default: process.env.NODE_ENV,
+            enum: ["development", "test", "staging", "production"],
+            default: () => process.env.NODE_ENV || "development",
         },
 
         severity: {
