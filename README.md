@@ -25,6 +25,33 @@ An enterprise-grade, full-stack monorepo platform built for high-concurrency eve
 
 > **Render Free-Tier Cold Start Note:** The backend API runs on a Render Free Web Service, which spins down after 15 minutes of inactivity. Expect a **~30–50 second cold start** on the first API request after idle periods; subsequent requests respond normally.
 
+<!-- DEMO_ACCOUNTS_START -->
+### Demo Accounts (Auto-Synced Showcase Credentials)
+
+> Generated with cryptographically random credentials via `npm run db:seed:showcase --prefix server -- --confirm-reset`. The singleton `headAdmin` account is intentionally excluded.
+
+| Role / Persona | Email / Access Code (`userId` / `scope`) | Password / Passcode | Showcase Capabilities |
+| :--- | :--- | :--- | :--- |
+| Attendee — Power Attendee | `ananya.kapoor@frontrow.demo` (`ananya_kapoor`) | `kFs@bK@5e8U5Ss4*` | Completed profile, saved events, multi-address book, active+revoked sessions, 6mo bookings, verified photo reviews |
+| Attendee — Global Explorer Attendee | `liam.brooks@frontrow.demo` (`liam_brooks`) | `p5*fK&R4K!czEQoA` | Dark theme, multi-currency USD/GBP/EUR bookings (Razorpay + Stripe), London & SF addresses |
+| Attendee — Waitlisted & Invited Attendee | `priya.nair@frontrow.demo` (`priya_nair`) | `pMtg2-E27=Mo2_bY` | Active EventWaitlist entries (waiting & notified) + private event invitations (accepted & pending) |
+| Attendee — Suspended (Pending Appeal) | `rohan.verma@frontrow.demo` (`rohan_verma`) | `p6Mq+2t7!wsUF-ih` | Suspended account (accountDeleted: true) with pending suspensionAppeal for Admin Appeals Queue |
+| Attendee — Suspended (Rejected Appeal) | `kabir.mehta@frontrow.demo` (`kabir_mehta`) | `LzVt8@axLW3!JrdT` | Suspended account (accountDeleted: true) with rejected suspensionAppeal & admin review note |
+| Organizer — Approved Music & Live Festival Organizer | `aarav.live@frontrow.demo` (`aarav_live`) | `G2bUc*e#qx8ckGiC` | Mumbai/London; verified bank + after_event payout; active/archived venues; permanent+temporary scanners; live today event |
+| Organizer — Approved Tech & AI Summit Organizer | `isha.tech@frontrow.demo` (`isha_tech`) | `XD-4!9AV_MG*8Fhg` | Bengaluru/SF/Singapore; verified UPI + during_event payout; 3-edition Series, fixed currency rates, private invite-only, sold-out+waitlist |
+| Organizer — Approved Wellness, Arts & Culinary Organizer | `meera.wellness@frontrow.demo` (`meera_wellness`) | `P@y%43HSbu-5WMJK` | New Delhi/NYC/London; pending razorpay_linked + per_booking payout; free community, paid workshops, pending/rejected & soft-deleted events |
+| Organizer — Pending Organizer (7d Left) | `vikram.stage@frontrow.demo` (`vikram_stage`) | `_4aek*Kc9wPvMJeC` | Pending approval inside 10-day window (isCompleted: true, incompleteDeadlineAt: +7d); pending events & active draft |
+| Organizer — Locked Incomplete Organizer (-3d Past Deadline) | `dev.summits@frontrow.demo` (`dev_summits`) | `vhd=4mp$U_U&WT5T` | Pending incomplete organizer past 10-day deadline (isCompleted: false, incompleteDeadlineAt: -3d) |
+| Organizer — Rejected Organizer | `sanya.curates@frontrow.demo` (`sanya_curates`) | `&73JU594-xoFQJ@j` | Rejected application (status: rejected, isCompleted: true, rejectionReason + refunded registration payment) |
+| Admin — Full Moderator Admin | `aditi.mod@frontrow.demo` (`aditi_mod`) | `G7-Rxc*Ew3a@QkAp` | Default full admin permissions across events, categories, organizers, users, settings, logs & RBAC |
+| Admin — Operations & Support Admin | `arjun.ops@frontrow.demo` (`arjun_ops`) | `43Hn-!v#zMWQoaru` | Scoped to users, suspension appeals, bookings, notifications, audit logs & error logs |
+| Admin — Restricted Analyst Admin (Read-Only) | `neha.analyst@frontrow.demo` (`neha_analyst`) | `2472_7YsbH*-Crr7` | 10-domain RBAC demo: strictly read-only view permissions (no mutate, delete, or approve) |
+| Gate Scanner — Aarav Main Gate Supervisor | `scan_aarav_main` (`permanent`) | `6F6EE5W53C` | Permanent organizer-wide gate scanner for Resonance Live |
+| Gate Scanner — Winter Sessions Gate A | `scan_live_gatea` (`temporary`) | `WZ73EMNVNJ` | Temporary scanner active TODAY (Dec 26, 2026) for Frontrow Live Acoustic Showcase |
+| Gate Scanner — Monsoon Fest VIP Gate | `scan_fest_vip` (`temporary`) | `VY89QDGHSZ` | Temporary scanner scoped to Echoes of Sound Festival |
+| Gate Scanner — Frontier Summit Check-in | `scan_isha_summit` (`permanent`) | `WTTNN8X5EY` | Permanent organizer-wide scanner for Frontier Stack Guild |
+<!-- DEMO_ACCOUNTS_END -->
+
 ---
 
 ## Table of Contents
@@ -189,7 +216,7 @@ Frontrow/
 │   ├── package.json
 │   └── vite.config.js           # Rolldown manualChunks configuration
 ├── server/                      # Backend Application (Node.js ESM + Express)
-│   ├── scripts/                 # DB reset (`dbReset.js`) & seeding (`seedTestData.js`)
+│   ├── scripts/                 # DB reset (`dbReset.js`) & seeding (`seedTestData.js`, `seedShowcaseData.js`)
 │   ├── src/
 │   │   ├── config/              # DB, env, Cloudinary, Razorpay, Stripe, 10-domain permissions, Head Admin init
 │   │   ├── controllers/         # Auth, OAuth, Passkey, Events, Bookings, Payments, Scanners, Admin
@@ -271,8 +298,9 @@ VITE_RAZORPAY_KEY_ID=rzp_test_placeholder_key
 On startup, `server/src/server.js` connects to MongoDB, initializes the Head Admin (`initHeadAdmin`), seeds default categories (`initCategories`), and syncs schema indexes.
 
 ```bash
-# Optional: seed realistic demo events, users, and bookings (or reset DB)
+# Optional: seed sample data, full Cloudinary showcase dataset, or reset DB
 npm run db:seed --prefix server
+npm run db:seed:showcase --prefix server -- --confirm-reset
 npm run db:reset --prefix server
 
 # Start both backend (http://localhost:5000) and frontend (http://localhost:5173) concurrently

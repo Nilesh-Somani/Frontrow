@@ -171,6 +171,9 @@ Optional utility commands:
 # Seed sample test dataset
 npm run db:seed --prefix server
 
+# Seed full Cloudinary showcase dataset (wipes non-headAdmin/settings collections, syncs README demo credentials)
+npm run db:seed:showcase --prefix server -- --confirm-reset
+
 # Explicit destructive reset (development/test only, requires confirmation flag)
 npm run db:reset --prefix server -- --confirm-destructive-reset
 ```

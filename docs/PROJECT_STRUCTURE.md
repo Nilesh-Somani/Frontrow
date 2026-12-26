@@ -11,6 +11,7 @@
 ### 1.1 Root Configuration & Deployment
 ```text
 Frontrow/
+├── .github/workflows/keep-alive.yml # Scheduled Render keep-alive health ping workflow
 ├── client/                      # React 19 + Vite (Rolldown) Frontend Workspace
 ├── server/                      # Node.js ESM + Express Backend Workspace
 ├── docs/                        # System, API, Database, Security, Testing & Wireframe Docs
@@ -238,10 +239,10 @@ client/
 
 ```text
 server/
-├── package.json                 # Backend dependencies & scripts (`start`, `dev`, `test`, `db:reset`, `db:seed`)
+├── package.json                 # Backend dependencies & scripts (`start`, `dev`, `test`, `db:reset`, `db:seed`, `db:seed:showcase`)
 ├── .env.example                 # Complete backend environment template
-├── scripts/                     # Maintenance & seeding utilities (`dbReset.js`, `seedTestData.js`)
-├── tests/                       # 28 automated Node.js (`node:test`) backend test suites
+├── scripts/                     # Maintenance & seeding utilities (`dbReset.js`, `seedTestData.js`, `seedShowcaseData.js`)
+├── tests/                       # 29 automated Node.js (`node:test`) backend test suites
 └── src/
     ├── server.js                # Entry point: DB connect, initHeadAdmin, initCategories, log cleanup scheduler, graceful shutdown
     ├── app.js                   # Express app: trust proxy, CORS, raw webhook parser, security gateway, audit logger, `/api/*`, optional SPA serving
@@ -350,7 +351,7 @@ server/
     │   ├── logError.js            # Data-sanitized ErrorLog writer
     │   ├── organizerLock.js       # 10-day grace-period lock calculator
     │   ├── preferenceValidation.js # ISO language/currency/IANA timezone/dateFormat/numberFormat validator
-    │   ├── sendEmail.js           # Nodemailer SMTP dispatcher
+    │   ├── sendEmail.js           # Email dispatcher (SendGrid/Brevo/Resend HTTPS APIs + Nodemailer SMTP)
     │   ├── ticketCrypto.js        # AES-256-GCM QR token encryption/decryption & `ticketCode` generator
     │   ├── totp.js                # RFC 6238 TOTP generator & verifier
     │   └── usernameValidation.js  # Canonical username rules & reserved route protection

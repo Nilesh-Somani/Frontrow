@@ -49,6 +49,7 @@ Run inside `server/` (or from root with `--prefix server`):
 | `npm run dev` | Start development server with `nodemon src/server.js` |
 | `npm test` | Run backend tests sequentially (`node --test --test-concurrency=1 tests/**/*.test.js`) |
 | `npm run db:seed` | Seed sample test data (`node scripts/seedTestData.js`) |
+| `npm run db:seed:showcase` | Reset non-admin data and seed Cloudinary showcase dataset (`node scripts/seedShowcaseData.js --confirm-reset`) |
 | `npm run db:reset` | Reset database state (`node scripts/dbReset.js`) |
 
 ---

@@ -59,7 +59,7 @@ flowchart TB
         Cloudinary["Cloudinary CDN<br/>Images & Application Docs"]
         PayGateways["Razorpay & Stripe<br/>Test / Live + Webhooks"]
         GoogleOAuth["Google OAuth 2.0<br/>SSO & Account Linking"]
-        SMTP["SMTP (Nodemailer)<br/>Tickets, OTPs & Alerts"]
+        SMTP["HTTPS Email APIs (SendGrid/Brevo/Resend)<br/>+ SMTP (Nodemailer) · Tickets, OTPs & Alerts"]
         Puppeteer["Headless Chromium (Puppeteer)<br/>PDF Ticket Renderer"]
         ExtAPIs["External APIs<br/>LibreTranslate · Exchange Rate · Geocoding"]
     end
