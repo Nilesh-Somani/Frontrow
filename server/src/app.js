@@ -111,8 +111,28 @@ app.use(resourceBoundGuard);
 app.use(auditLogger);
 
 /* ---------- HEALTH / READINESS CHECK (Requirements 20 & 21) ---------- */
-const handleHealthCheck = (req, res) => {
-    const isDbConnected = mongoose.connection?.readyState === 1;
+const handleHealthCheck = async (req, res) => {
+    let isDbConnected = false;
+    if (
+        mongoose.connection?.readyState === 1 &&
+        mongoose.connection.db &&
+        typeof mongoose.connection.db.admin === "function"
+    ) {
+        let timer;
+        try {
+            await Promise.race([
+                mongoose.connection.db.admin().ping(),
+                new Promise((_, reject) => {
+                    timer = setTimeout(() => reject(new Error("Database ping timed out")), 1500);
+                }),
+            ]);
+            isDbConnected = true;
+        } catch {
+            isDbConnected = false;
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
     const statusCode = isDbConnected ? 200 : 503;
     return res.status(statusCode).json({
         status: isDbConnected ? "ok" : "degraded",
