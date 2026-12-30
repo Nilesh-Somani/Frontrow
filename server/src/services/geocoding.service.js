@@ -1,6 +1,14 @@
 import axios from "axios";
+import { ProviderCircuitBreaker } from "../utils/circuitBreaker.js";
 
 const GOOGLE_API_KEY = process.env.GOOGLE_GEOCODING_API_KEY;
+const geocodingCircuitBreaker = new ProviderCircuitBreaker({
+    failureThreshold: 3,
+    cooldownMs: 5 * 60 * 1000,
+    rateLimitCooldownMs: 15 * 60 * 1000,
+});
+let lastNominatimCallMs = 0;
+const NOMINATIM_MIN_INTERVAL_MS = 1100;
 
 /**
  * Build a human-readable address string
@@ -15,7 +23,7 @@ const buildAddressString = ({ name, address, city, state, country } = {}) => {
  */
 const geocodeWithGoogle = async (query) => {
     const apiKey = process.env.GOOGLE_GEOCODING_API_KEY || GOOGLE_API_KEY;
-    if (!apiKey) return null;
+    if (!apiKey || geocodingCircuitBreaker.isOpen("google")) return null;
 
     try {
         const { data } = await axios.get(
@@ -29,7 +37,13 @@ const geocodeWithGoogle = async (query) => {
             }
         );
 
+        if (data?.status === "OVER_QUERY_LIMIT" || data?.status === "REQUEST_DENIED") {
+            geocodingCircuitBreaker.recordFailure("google", 429);
+            return null;
+        }
+
         if (data?.status !== "OK" || !Array.isArray(data?.results) || !data.results.length) {
+            geocodingCircuitBreaker.recordSuccess("google");
             return null;
         }
 
@@ -39,6 +53,7 @@ const geocodeWithGoogle = async (query) => {
             return null;
         }
 
+        geocodingCircuitBreaker.recordSuccess("google");
         return {
             coordinates: {
                 lat: Number(loc.lat),
@@ -46,7 +61,8 @@ const geocodeWithGoogle = async (query) => {
             },
             accuracy: first.partial_match ? "approximate" : "exact",
         };
-    } catch {
+    } catch (err) {
+        geocodingCircuitBreaker.recordFailure("google", err?.response?.status);
         return null;
     }
 };
@@ -57,6 +73,13 @@ const geocodeWithGoogle = async (query) => {
  */
 const geocodeWithNominatim = async (query) => {
     if (process.env.NODE_ENV === "test") return null;
+    if (geocodingCircuitBreaker.isOpen("nominatim")) return null;
+
+    const now = Date.now();
+    if (now - lastNominatimCallMs < NOMINATIM_MIN_INTERVAL_MS) {
+        return null;
+    }
+    lastNominatimCallMs = now;
 
     try {
         const { data } = await axios.get("https://nominatim.openstreetmap.org/search", {
@@ -71,6 +94,7 @@ const geocodeWithNominatim = async (query) => {
             timeout: 4000,
         });
 
+        geocodingCircuitBreaker.recordSuccess("nominatim");
         if (!Array.isArray(data) || !data.length) return null;
 
         const first = data[0];
@@ -82,7 +106,8 @@ const geocodeWithNominatim = async (query) => {
             coordinates: { lat, lng },
             accuracy: "approximate",
         };
-    } catch {
+    } catch (err) {
+        geocodingCircuitBreaker.recordFailure("nominatim", err?.response?.status);
         return null;
     }
 };

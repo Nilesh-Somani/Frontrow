@@ -39,12 +39,16 @@ export const generateTOTP = (secret, counterOffset = 0) => {
 export const verifyTOTP = (secret, token, window = 1) => {
     if (!secret || !token) return false;
     const cleanToken = String(token).trim();
+    const tokenBuf = Buffer.from(cleanToken, "utf8");
+    let matched = false;
     for (let offset = -window; offset <= window; offset++) {
-        if (generateTOTP(secret, offset) === cleanToken) {
-            return true;
+        const expected = generateTOTP(secret, offset);
+        const expectedBuf = Buffer.from(expected, "utf8");
+        if (tokenBuf.length === expectedBuf.length && crypto.timingSafeEqual(expectedBuf, tokenBuf)) {
+            matched = true;
         }
     }
-    return false;
+    return matched;
 };
 
 export const generateTOTPUri = (email, secret, issuer = "Frontrow") => {

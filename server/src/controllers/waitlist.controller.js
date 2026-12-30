@@ -6,12 +6,14 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 import { sendNotification } from "../services/notification.service.js";
 import sendEmail from "../utils/sendEmail.js";
 import { checkUserPermission } from "../middleware/permission.middleware.js";
+import { resolveValidObjectId } from "../utils/objectId.js";
+import { escapeHtml } from "../utils/sanitizeHtml.js";
 
 async function findEventByIdentifier(identifier) {
-    const isValidObjId = mongoose.Types.ObjectId.isValid(identifier);
-    const event = isValidObjId
-        ? await Event.findOne({ _id: new mongoose.Types.ObjectId(identifier), isDeleted: false })
-        : await Event.findOne({ slug: identifier, isDeleted: false });
+    const validId = resolveValidObjectId(identifier);
+    const event = validId
+        ? await Event.findOne({ _id: new mongoose.Types.ObjectId(validId), isDeleted: false })
+        : await Event.findOne({ slug: String(identifier || "").trim(), isDeleted: false });
     if (!event) throw new ApiError(404, "Event not found");
     return event;
 }
@@ -287,7 +289,7 @@ export const promoteWaitlistForTicket = async (eventId, ticketName, freedQty = 1
             if (entry.email) {
                 const subj = `Tickets Available Now: ${event.title}`;
                 const txt = `Hi ${entry.name || "Attendee"}, a ticket just opened up for ${event.title} (${ticketName} x ${entry.quantity}). Visit the event page within 24 hours to complete your booking.`;
-                const html = `<p>Hi ${entry.name || "Attendee"},</p><p>A ticket just opened up for <strong>${event.title}</strong> (${ticketName} &times; ${entry.quantity}). Visit the event page within 24 hours to complete your booking.</p>`;
+                const html = `<p>Hi ${escapeHtml(entry.name || "Attendee")},</p><p>A ticket just opened up for <strong>${escapeHtml(event.title)}</strong> (${escapeHtml(ticketName)} &times; ${escapeHtml(entry.quantity)}). Visit the event page within 24 hours to complete your booking.</p>`;
                 sendEmail(entry.email, subj, txt, { html }).catch(() => {});
             }
         }

@@ -49,9 +49,15 @@ export const errorHandler = async (err, req, res, next) => {
     }
 
     // Send structured error response
+    const isProduction = process.env.NODE_ENV === "production";
+    const safeMessage =
+        isProduction && error.statusCode >= 500
+            ? "Internal server error"
+            : error.message;
+
     return res.status(error.statusCode).json({
         success: false,
-        message: error.message,
+        message: safeMessage,
         errors: error.errors || [],
         ...(process.env.NODE_ENV === "development" && { stack: error.stack }),
     });

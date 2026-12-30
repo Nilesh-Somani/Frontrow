@@ -9,7 +9,7 @@ export const optionalAuth = async (req, _res, next) => {
     if (!token) return next();
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
         if (!decoded?.id || decoded.accountType === "scanner" || decoded.role === "scanner") {
             return next();
         }

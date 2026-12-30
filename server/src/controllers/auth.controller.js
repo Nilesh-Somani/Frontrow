@@ -18,6 +18,7 @@ import RolePermission from "../models/RolePermission.js";
 import { validateUsername, normalizeUsername } from "../utils/usernameValidation.js";
 import { setAuthCookie, clearAuthCookie } from "../utils/cookies.js";
 import { sendNotification } from "../services/notification.service.js";
+import { isTokenJtiRedeemed, redeemTokenJti } from "../utils/tokenNonceStore.js";
 
 function maskEmail(email = "") {
     const clean = String(email || "").trim();
@@ -81,7 +82,7 @@ export const login = async (req, res, next) => {
                 .populate("event", "title slug date");
 
             if (!scanner) {
-                throw new ApiError(404, "User not found");
+                throw new ApiError(401, "Invalid credentials");
             }
             if (!scanner.isActive || scanner.revokedAt) {
                 throw new ApiError(403, "This gate scanner pass has been deactivated or revoked");
@@ -163,7 +164,7 @@ export const login = async (req, res, next) => {
         // Section 17: Two-factor authentication challenge
         if (user.security?.twoFactorEnabled) {
             const tempToken = jwt.sign(
-                { id: user._id, is2FAChallenge: true },
+                { id: user._id, is2FAChallenge: true, jti: crypto.randomUUID() },
                 process.env.JWT_SECRET,
                 { expiresIn: "5m" }
             );
@@ -249,13 +250,17 @@ export const verify2FALogin = async (req, res, next) => {
 
         let decoded;
         try {
-            decoded = jwt.verify(tempToken, process.env.JWT_SECRET);
+            decoded = jwt.verify(tempToken, process.env.JWT_SECRET, { algorithms: ["HS256"] });
         } catch {
             throw new ApiError(401, "2FA challenge session has expired or is invalid");
         }
 
-        if (!decoded?.is2FAChallenge) {
+        if (!decoded?.is2FAChallenge || !decoded?.jti) {
             throw new ApiError(401, "Invalid challenge token");
+        }
+
+        if (await isTokenJtiRedeemed(decoded.jti)) {
+            throw new ApiError(401, "2FA challenge token has already been used");
         }
 
         const user = await User.findById(decoded.id).select("+security.twoFactorSecret");
@@ -266,6 +271,11 @@ export const verify2FALogin = async (req, res, next) => {
         const isValid = verifyTOTP(user.security.twoFactorSecret, token);
         if (!isValid) {
             throw new ApiError(401, "Invalid two-factor authentication code");
+        }
+
+        const redeemed = await redeemTokenJti(decoded.jti, 5 * 60 * 1000);
+        if (!redeemed) {
+            throw new ApiError(401, "2FA challenge token has already been used");
         }
 
         if (user.security?.accountDeleted) {
@@ -575,7 +585,7 @@ export const getSuspensionStatus = async (req, res, next) => {
 
         let decoded;
         try {
-            decoded = jwt.verify(recoveryToken, process.env.JWT_SECRET);
+            decoded = jwt.verify(recoveryToken, process.env.JWT_SECRET, { algorithms: ["HS256"] });
         } catch {
             throw new ApiError(401, "Recovery session has expired or is invalid. Please sign in again.");
         }
@@ -626,7 +636,7 @@ export const submitSuspensionAppeal = async (req, res, next) => {
 
         let decoded;
         try {
-            decoded = jwt.verify(recoveryToken, process.env.JWT_SECRET);
+            decoded = jwt.verify(recoveryToken, process.env.JWT_SECRET, { algorithms: ["HS256"] });
         } catch {
             throw new ApiError(401, "Recovery session has expired or is invalid. Please sign in again.");
         }

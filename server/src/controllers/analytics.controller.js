@@ -4,6 +4,7 @@ import { buildAnalyticsSnapshot } from "../services/analytics.service.js";
 import { checkUserPermission } from "../middleware/permission.middleware.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { isStrictObjectId } from "../utils/objectId.js";
 
 export const getAnalytics = async (req, res, next) => {
     try {
@@ -23,7 +24,7 @@ export const getAnalytics = async (req, res, next) => {
         }
 
         const rawEventId = req.query.eventId;
-        const eventId = rawEventId && rawEventId !== "all" && mongoose.isValidObjectId(rawEventId)
+        const eventId = rawEventId && rawEventId !== "all" && isStrictObjectId(rawEventId)
             ? new mongoose.Types.ObjectId(rawEventId)
             : null;
 

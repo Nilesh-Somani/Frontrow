@@ -8,7 +8,7 @@ import mongoose from "mongoose";
  * 2. Automated test executions are strictly isolated to test databases (e.g. eventdb_test).
  * 3. Tests are actively prevented from connecting to persistent development or production databases.
  */
-const connectDB = async () => {
+const connectDB = async ({ exitOnError = true } = {}) => {
     try {
         const isTestEnv =
             process.env.NODE_ENV === "test" ||
@@ -38,7 +38,10 @@ const connectDB = async () => {
         console.log(`[Database] Connected successfully to '${dbName}' (${isTestEnv ? "TEST ISOLATED" : "PERSISTENT"}).`);
     } catch (error) {
         console.error("[Database] Connection failed:", error.message);
-        process.exit(1);
+        if (exitOnError) {
+            process.exit(1);
+        }
+        throw error;
     }
 };
 

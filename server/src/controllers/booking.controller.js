@@ -11,6 +11,8 @@ import { razorpay, getRazorpayGateway } from "../config/razorpay.js";
 import { createStripeRefund, resolveStripeCredentials } from "../config/stripe.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { isStrictObjectId } from "../utils/objectId.js";
+import { escapeHtml } from "../utils/sanitizeHtml.js";
 import { checkUserPermission } from "../middleware/permission.middleware.js";
 import { sendNotification } from "../services/notification.service.js";
 import sendEmail from "../utils/sendEmail.js";
@@ -231,7 +233,7 @@ export const getOrganizerBookings = async (req, res, next) => {
         if (status && status !== "all") {
             filter.status = status;
         }
-        if (eventId && mongoose.Types.ObjectId.isValid(eventId)) {
+        if (eventId && isStrictObjectId(eventId)) {
             const targetEventId = new mongoose.Types.ObjectId(eventId);
             if (showArchived) {
                 filter.event = targetEventId;
@@ -333,7 +335,7 @@ export const bulkUpdateOrganizerBookings = async (req, res, next) => {
         }
 
         const validIds = bookingIds
-            .filter((id) => mongoose.Types.ObjectId.isValid(id))
+            .filter((id) => isStrictObjectId(id))
             .map((id) => new mongoose.Types.ObjectId(id));
 
         if (validIds.length === 0) {
@@ -343,7 +345,7 @@ export const bulkUpdateOrganizerBookings = async (req, res, next) => {
         const bookings = await Booking.find({
             _id: { $in: validIds },
             organizer: req.user._id,
-        });
+        }).populate("event");
 
         const updated = [];
         for (const booking of bookings) {
@@ -351,10 +353,15 @@ export const bulkUpdateOrganizerBookings = async (req, res, next) => {
                 booking.status = "confirmed";
                 await booking.save();
                 updated.push(booking);
-            } else if (action === "cancel" && booking.status !== "cancelled") {
-                booking.status = "cancelled";
-                await booking.save();
-                updated.push(booking);
+            } else if (action === "cancel" && booking.status === "confirmed") {
+                const cancelledBooking = await finalizeBookingCancellation(booking, {
+                    actorUserId: req.user._id,
+                    refundReason: "Organizer cancelled booking",
+                    notifyOrganizer: false,
+                });
+                if (cancelledBooking) {
+                    updated.push(cancelledBooking);
+                }
             } else if (
                 action === "checkin" &&
                 booking.status === "confirmed" &&
@@ -404,14 +411,14 @@ export const messageOrganizerAttendees = async (req, res, next) => {
         const filter = { organizer: req.user._id };
         if (Array.isArray(bookingIds) && bookingIds.length > 0) {
             const validIds = bookingIds
-                .filter((id) => mongoose.Types.ObjectId.isValid(id))
+                .filter((id) => isStrictObjectId(id))
                 .map((id) => new mongoose.Types.ObjectId(id));
             if (validIds.length === 0) {
                 throw new ApiError(400, "No valid booking IDs selected");
             }
             filter._id = { $in: validIds };
         } else {
-            if (eventId && mongoose.Types.ObjectId.isValid(eventId)) {
+            if (eventId && isStrictObjectId(eventId)) {
                 filter.event = new mongoose.Types.ObjectId(eventId);
             }
             if (status && status !== "all") {
@@ -467,12 +474,14 @@ export const messageOrganizerAttendees = async (req, res, next) => {
                 notifiedCount++;
             }
             if (sendEmailCopy && rec.email) {
+                const safeRecipientName = escapeHtml(rec.name || "Attendee");
+                const safeBodyHtml = escapeHtml(cleanMessage).replace(/\n/g, "<br/>");
                 await sendEmail(
                     rec.email,
                     `[${rec.eventTitle}] ${cleanSubject}`,
                     cleanMessage,
                     {
-                        html: `<p>Hi ${rec.name || "Attendee"},</p><p>${cleanMessage.replace(/\n/g, "<br/>")}</p>`,
+                        html: `<p>Hi ${safeRecipientName},</p><p>${safeBodyHtml}</p>`,
                     }
                 ).catch(() => {});
                 emailedCount++;
@@ -525,10 +534,168 @@ export const getAllBookings = async (req, res, next) => {
     }
 };
 
+async function finalizeBookingCancellation(
+    booking,
+    { actorUserId, refundReason = "Attendee cancelled booking", notifyOrganizer = true } = {}
+) {
+    // Atomically update status only if currently confirmed (prevents concurrent race conditions)
+    const updatedBooking = await Booking.findOneAndUpdate(
+        { _id: booking._id, status: "confirmed" },
+        { $set: { status: "cancelled", qrCode: null } },
+        { new: true }
+    );
+
+    if (!updatedBooking) {
+        return null;
+    }
+
+    const eventId = booking.event?._id || booking.event;
+    const eventTitle = booking.event?.title || "the event";
+
+    // Restore inventory atomically without letting sold or bookingsCount go below 0
+    if (eventId && booking.ticket) {
+        const qty = Math.max(1, Number(booking.ticket.quantity || 1));
+        const decResult = await Event.findOneAndUpdate(
+            {
+                _id: eventId,
+                tickets: {
+                    $elemMatch: {
+                        name: booking.ticket.name,
+                        sold: { $gte: qty },
+                    },
+                },
+            },
+            {
+                $inc: {
+                    "tickets.$.sold": -qty,
+                    bookingsCount: -qty,
+                },
+            },
+            { new: true }
+        );
+        if (!decResult) {
+            await Event.updateOne(
+                { _id: eventId, "tickets.name": booking.ticket.name },
+                { $set: { "tickets.$.sold": 0 } }
+            );
+        }
+        await Event.updateOne(
+            { _id: eventId, bookingsCount: { $lt: 0 } },
+            { $set: { bookingsCount: 0 } }
+        );
+        await promoteWaitlistForTicket(eventId, booking.ticket.name, qty);
+    }
+
+    // Process refund where applicable
+    let refundStatus = "not_applicable";
+    if (booking.amountPaid > 0 && booking.payment) {
+        const paymentDoc = await Payment.findById(booking.payment._id || booking.payment);
+        if (paymentDoc && paymentDoc.status === "paid" && paymentDoc.paymentGateway === "stripe") {
+            const stripeMode = paymentDoc.gatewayMode || "test";
+            const stripeCreds = resolveStripeCredentials(stripeMode);
+            const isMockStripe =
+                String(paymentDoc.razorpayOrderId || "").startsWith("cs_mock_") ||
+                String(paymentDoc.razorpayPaymentId || "").startsWith("pay_mock_");
+
+            if (!isMockStripe && stripeCreds.isConfigured && String(paymentDoc.razorpayPaymentId || "").startsWith("pi_")) {
+                try {
+                    const refund = await createStripeRefund({
+                        paymentIntentId: paymentDoc.razorpayPaymentId,
+                        amountSubunits: paymentDoc.amount,
+                        mode: stripeMode,
+                        metadata: {
+                            bookingId: String(booking._id),
+                            reason: refundReason,
+                        },
+                    });
+                    paymentDoc.refundStatus = "processed";
+                    paymentDoc.refundId = refund.id;
+                    paymentDoc.refundAmount = refund.amount ?? paymentDoc.amount;
+                    await paymentDoc.save();
+                    refundStatus = "processed";
+                } catch (stripeRefundErr) {
+                    console.warn("Stripe refund error:", stripeRefundErr?.message || stripeRefundErr);
+                    paymentDoc.refundStatus = "pending";
+                    paymentDoc.refundReason = stripeRefundErr?.message || "Pending Stripe refund processing";
+                    await paymentDoc.save();
+                    refundStatus = "pending";
+                }
+            } else {
+                paymentDoc.refundStatus = "pending";
+                paymentDoc.refundReason = isMockStripe
+                    ? "Stripe mock/test refund pending"
+                    : "Stripe refund pending processing";
+                await paymentDoc.save();
+                refundStatus = "pending";
+            }
+        } else if (paymentDoc && paymentDoc.status === "paid" && paymentDoc.razorpayPaymentId) {
+            try {
+                const gatewayInstance = paymentDoc.gatewayMode
+                    ? getRazorpayGateway(paymentDoc.gatewayMode).instance
+                    : razorpay;
+                const refund = await gatewayInstance.payments.refund(paymentDoc.razorpayPaymentId, {
+                    amount: paymentDoc.amount,
+                    notes: {
+                        bookingId: String(booking._id),
+                        reason: refundReason,
+                    },
+                });
+                paymentDoc.refundStatus = "processed";
+                paymentDoc.refundId = refund.id;
+                paymentDoc.refundAmount = refund.amount;
+                await paymentDoc.save();
+                refundStatus = "processed";
+            } catch (refundError) {
+                console.warn("Razorpay refund error:", refundError?.message || refundError);
+                paymentDoc.refundStatus = "pending";
+                paymentDoc.refundReason = refundError?.message || "Pending refund processing";
+                await paymentDoc.save();
+                refundStatus = "pending";
+            }
+        } else if (paymentDoc && paymentDoc.amount > 0) {
+            paymentDoc.refundStatus = "pending";
+            paymentDoc.refundReason = "Missing payment ID for automatic gateway refund";
+            await paymentDoc.save();
+            refundStatus = "pending";
+        }
+    }
+
+    updatedBooking.refundStatus = refundStatus;
+    await updatedBooking.save();
+
+    await sendNotification({
+        recipient: booking.user,
+        sender: actorUserId,
+        type: "booking_cancelled",
+        title: "Booking Cancelled",
+        message: `Your booking for "${eventTitle}" has been cancelled.${
+            refundStatus === "processed"
+                ? " Your refund has been initiated."
+                : refundStatus === "pending"
+                ? " Your refund is being processed."
+                : ""
+        }`,
+        data: { bookingId: booking._id, eventId },
+    }).catch(() => {});
+
+    if (notifyOrganizer) {
+        await sendNotification({
+            recipient: booking.organizer,
+            sender: actorUserId,
+            type: "booking_cancelled",
+            title: "Booking Cancelled by Attendee",
+            message: `An attendee cancelled their booking for "${eventTitle}". Inventory restored.`,
+            data: { bookingId: booking._id, eventId },
+        }).catch(() => {});
+    }
+
+    return updatedBooking;
+}
+
 /* CANCEL BOOKING */
 export const cancelBooking = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid booking ID");
         }
 
@@ -559,156 +726,15 @@ export const cancelBooking = async (req, res, next) => {
             throw new ApiError(400, "Cannot cancel a booking for an event that has already ended");
         }
 
-        // Atomically update status only if currently confirmed (prevents concurrent race conditions)
-        const updatedBooking = await Booking.findOneAndUpdate(
-            { _id: booking._id, status: "confirmed" },
-            { $set: { status: "cancelled", qrCode: null } },
-            { new: true }
-        );
+        const updatedBooking = await finalizeBookingCancellation(booking, {
+            actorUserId: req.user._id,
+            refundReason: "Attendee cancelled booking",
+            notifyOrganizer: true,
+        });
 
         if (!updatedBooking) {
             throw new ApiError(400, "Booking is already cancelled or ineligible for cancellation");
         }
-
-        // Restore inventory atomically without letting sold or bookingsCount go below 0
-        if (booking.event && booking.ticket) {
-            const qty = Math.max(1, Number(booking.ticket.quantity || 1));
-            const decResult = await Event.findOneAndUpdate(
-                {
-                    _id: booking.event._id,
-                    tickets: {
-                        $elemMatch: {
-                            name: booking.ticket.name,
-                            sold: { $gte: qty },
-                        },
-                    },
-                },
-                {
-                    $inc: {
-                        "tickets.$.sold": -qty,
-                        bookingsCount: -qty,
-                    },
-                },
-                { new: true }
-            );
-            if (!decResult) {
-                await Event.updateOne(
-                    { _id: booking.event._id, "tickets.name": booking.ticket.name },
-                    { $set: { "tickets.$.sold": 0 } }
-                );
-            }
-            await Event.updateOne(
-                { _id: booking.event._id, bookingsCount: { $lt: 0 } },
-                { $set: { bookingsCount: 0 } }
-            );
-            await promoteWaitlistForTicket(
-                booking.event._id,
-                booking.ticket.name,
-                qty
-            );
-        }
-
-        // Process refund where applicable
-        let refundStatus = "not_applicable";
-        if (booking.amountPaid > 0 && booking.payment) {
-            const paymentDoc = await Payment.findById(booking.payment._id || booking.payment);
-            if (paymentDoc && paymentDoc.status === "paid" && paymentDoc.paymentGateway === "stripe") {
-                const stripeMode = paymentDoc.gatewayMode || "test";
-                const stripeCreds = resolveStripeCredentials(stripeMode);
-                const isMockStripe =
-                    String(paymentDoc.razorpayOrderId || "").startsWith("cs_mock_") ||
-                    String(paymentDoc.razorpayPaymentId || "").startsWith("pay_mock_");
-
-                if (!isMockStripe && stripeCreds.isConfigured && String(paymentDoc.razorpayPaymentId || "").startsWith("pi_")) {
-                    try {
-                        const refund = await createStripeRefund({
-                            paymentIntentId: paymentDoc.razorpayPaymentId,
-                            amountSubunits: paymentDoc.amount,
-                            mode: stripeMode,
-                            metadata: {
-                                bookingId: String(booking._id),
-                                reason: "Attendee cancelled booking",
-                            },
-                        });
-                        paymentDoc.refundStatus = "processed";
-                        paymentDoc.refundId = refund.id;
-                        paymentDoc.refundAmount = refund.amount ?? paymentDoc.amount;
-                        await paymentDoc.save();
-                        refundStatus = "processed";
-                    } catch (stripeRefundErr) {
-                        console.warn("Stripe refund error:", stripeRefundErr?.message || stripeRefundErr);
-                        paymentDoc.refundStatus = "pending";
-                        paymentDoc.refundReason = stripeRefundErr?.message || "Pending Stripe refund processing";
-                        await paymentDoc.save();
-                        refundStatus = "pending";
-                    }
-                } else {
-                    paymentDoc.refundStatus = "pending";
-                    paymentDoc.refundReason = isMockStripe
-                        ? "Stripe mock/test refund pending"
-                        : "Stripe refund pending processing";
-                    await paymentDoc.save();
-                    refundStatus = "pending";
-                }
-            } else if (paymentDoc && paymentDoc.status === "paid" && paymentDoc.razorpayPaymentId) {
-                try {
-                    const gatewayInstance = paymentDoc.gatewayMode
-                        ? getRazorpayGateway(paymentDoc.gatewayMode).instance
-                        : razorpay;
-                    const refund = await gatewayInstance.payments.refund(paymentDoc.razorpayPaymentId, {
-                        amount: paymentDoc.amount,
-                        notes: {
-                            bookingId: String(booking._id),
-                            reason: "Attendee cancelled booking",
-                        },
-                    });
-                    paymentDoc.refundStatus = "processed";
-                    paymentDoc.refundId = refund.id;
-                    paymentDoc.refundAmount = refund.amount;
-                    await paymentDoc.save();
-                    refundStatus = "processed";
-                } catch (refundError) {
-                    console.warn("Razorpay refund error:", refundError?.message || refundError);
-                    paymentDoc.refundStatus = "pending";
-                    paymentDoc.refundReason = refundError?.message || "Pending refund processing";
-                    await paymentDoc.save();
-                    refundStatus = "pending";
-                }
-            } else if (paymentDoc && paymentDoc.amount > 0) {
-                paymentDoc.refundStatus = "pending";
-                paymentDoc.refundReason = "Missing payment ID for automatic gateway refund";
-                await paymentDoc.save();
-                refundStatus = "pending";
-            }
-        }
-
-        updatedBooking.refundStatus = refundStatus;
-        await updatedBooking.save();
-
-        // Notify user & organizer
-        await sendNotification({
-            recipient: booking.user,
-            sender: req.user._id,
-            type: "booking_cancelled",
-            title: "Booking Cancelled",
-            message: `Your booking for "${booking.event?.title || "the event"}" has been cancelled.${
-                refundStatus === "processed"
-                    ? " Your refund has been initiated."
-                    : refundStatus === "pending"
-                    ? " Your refund is being processed."
-                    : ""
-            }`,
-            data: { bookingId: booking._id, eventId: booking.event?._id },
-        });
-
-        await sendNotification({
-            recipient: booking.organizer,
-            sender: req.user._id,
-            type: "booking_cancelled",
-            title: "Booking Cancelled by Attendee",
-            message: `An attendee cancelled their booking for "${booking.event?.title || "your event"}". Inventory restored.`,
-            data: { bookingId: booking._id, eventId: booking.event?._id },
-        });
 
         await updatedBooking.populate("event", "title slug date startTime durationHours location images isDeleted approvalStatus");
         await updatedBooking.populate("payment", "status refundStatus amount currency");
@@ -725,7 +751,7 @@ export const cancelBooking = async (req, res, next) => {
 /* GET TICKET PASS DETAILS */
 export const getTicketPass = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid booking ID");
         }
 
@@ -880,7 +906,7 @@ export const verifyTicketQr = async (req, res, next) => {
         }
 
         const claims = decrypted.payload;
-        if (!mongoose.Types.ObjectId.isValid(claims.bid)) {
+        if (!isStrictObjectId(claims.bid)) {
             return res.status(400).json(
                 new ApiResponse(
                     400,
@@ -1124,7 +1150,7 @@ export const verifyTicketQr = async (req, res, next) => {
 /* DOWNLOAD TICKET */
 export const downloadTicket = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid booking ID");
         }
 

@@ -21,6 +21,7 @@ import { getEffectiveUserPermissions } from "../middleware/permission.middleware
 import { validateUsername, normalizeUsername } from "../utils/usernameValidation.js";
 import { computeOrganizerLockState } from "../utils/organizerLock.js";
 import { validatePostalCode } from "../utils/billingCrypto.js";
+import { isStrictObjectId } from "../utils/objectId.js";
 
 export const sanitizeUser = (user) => {
     const obj = user.toObject ? user.toObject() : { ...user };
@@ -282,7 +283,7 @@ export const getPublicProfile = async (req, res, next) => {
 
         const cleanId = identifier.trim();
         let query;
-        if (mongoose.Types.ObjectId.isValid(cleanId)) {
+        if (isStrictObjectId(cleanId)) {
             query = { $or: [{ _id: cleanId }, { userId: cleanId }] };
         } else {
             query = { userId: cleanId };
@@ -1176,7 +1177,7 @@ export const getSavedEvents = async (req, res, next) => {
 export const toggleSavedEvent = async (req, res, next) => {
     try {
         const { eventId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(eventId)) {
+        if (!isStrictObjectId(eventId)) {
             throw new ApiError(400, "Invalid event ID");
         }
 

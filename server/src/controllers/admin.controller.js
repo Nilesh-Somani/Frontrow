@@ -17,6 +17,7 @@ import { getOAuthConfig } from "./oauth.controller.js";
 import { previewLogCleanup, executeLogCleanup } from "../services/logCleanup.service.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { isStrictObjectId } from "../utils/objectId.js";
 import { sendNotification } from "../services/notification.service.js";
 import { convertAmount } from "../services/currency.service.js";
 import sendEmail from "../utils/sendEmail.js";
@@ -174,7 +175,7 @@ export const getAllEvents = async (req, res, next) => {
             filter.approvalStatus = status;
         }
         if (category) {
-            if (mongoose.Types.ObjectId.isValid(category)) {
+            if (isStrictObjectId(category)) {
                 filter.categories = new mongoose.Types.ObjectId(category);
             } else {
                 const matchedCats = await Category.find({
@@ -186,7 +187,7 @@ export const getAllEvents = async (req, res, next) => {
 
         const orgFilterInput = String(organizerName || organizer || "").trim();
         if (orgFilterInput && orgFilterInput !== "all") {
-            if (mongoose.Types.ObjectId.isValid(orgFilterInput)) {
+            if (isStrictObjectId(orgFilterInput)) {
                 filter.organizer = new mongoose.Types.ObjectId(orgFilterInput);
             } else {
                 const escapedOrg = orgFilterInput.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -341,7 +342,7 @@ export const bulkModerateEvents = async (req, res, next) => {
         }
 
         const validIds = eventIds
-            .filter((id) => mongoose.Types.ObjectId.isValid(id))
+            .filter((id) => isStrictObjectId(id))
             .map((id) => new mongoose.Types.ObjectId(id));
 
         if (validIds.length === 0) {
@@ -401,7 +402,7 @@ export const bulkModerateEvents = async (req, res, next) => {
 
 export const approveEvent = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid event ID");
         }
         const event = await Event.findById(req.params.id);
@@ -453,7 +454,7 @@ export const approveEvent = async (req, res, next) => {
 
 export const rejectEvent = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid event ID");
         }
         const { reason } = req.body;
@@ -582,7 +583,7 @@ export const bulkUpdateUsers = async (req, res, next) => {
         }
 
         const validIds = userIds
-            .filter((id) => mongoose.Types.ObjectId.isValid(id))
+            .filter((id) => isStrictObjectId(id))
             .map((id) => new mongoose.Types.ObjectId(id));
 
         if (validIds.length === 0) {
@@ -757,7 +758,7 @@ export const createAdminAccount = async (req, res, next) => {
 export const updateUserSettingsByAdmin = async (req, res, next) => {
     try {
         const targetId = req.params.id;
-        if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        if (!isStrictObjectId(targetId)) {
             throw new ApiError(400, "Invalid user ID");
         }
         const user = await User.findById(targetId);
@@ -841,7 +842,7 @@ export const updateUserRole = async (req, res, next) => {
         }
 
         const targetId = req.params.id;
-        if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        if (!isStrictObjectId(targetId)) {
             throw new ApiError(400, "Invalid user ID");
         }
 
@@ -924,7 +925,7 @@ export const updateUserRole = async (req, res, next) => {
 export const toggleUserSuspension = async (req, res, next) => {
     try {
         const targetId = req.params.id;
-        if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        if (!isStrictObjectId(targetId)) {
             throw new ApiError(400, "Invalid user ID");
         }
 
@@ -1045,7 +1046,7 @@ export const getSuspensionAppeals = async (req, res, next) => {
 export const reviewSuspensionAppeal = async (req, res, next) => {
     try {
         const targetId = req.params.id;
-        if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        if (!isStrictObjectId(targetId)) {
             throw new ApiError(400, "Invalid user ID");
         }
 
@@ -1251,7 +1252,7 @@ export const getOrganizerApplications = async (req, res, next) => {
 
 export const approveOrganizerApplication = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid applicant ID");
         }
         const user = await User.findById(req.params.id);
@@ -1301,7 +1302,7 @@ export const approveOrganizerApplication = async (req, res, next) => {
 
 export const rejectOrganizerApplication = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid applicant ID");
         }
         const { message = "Application does not meet platform criteria" } = req.body;
@@ -1433,7 +1434,7 @@ export const updateAccountPermissions = async (req, res, next) => {
         if (!targetId) {
             throw new ApiError(400, "Target userId is required");
         }
-        if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        if (!isStrictObjectId(targetId)) {
             throw new ApiError(400, "Invalid target user ID");
         }
         if (!resetToDefault && (!permissions || typeof permissions !== "object")) {
@@ -1720,7 +1721,7 @@ export const getAuditLogs = async (req, res, next) => {
 
 export const getAuditLogById = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid audit log ID");
         }
         const auditLog = await AuditLog.findById(req.params.id)
@@ -1741,7 +1742,7 @@ export const getAuditLogById = async (req, res, next) => {
 
 export const toggleAuditLogMark = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid audit log ID");
         }
 

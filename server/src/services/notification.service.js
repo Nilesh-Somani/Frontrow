@@ -4,14 +4,76 @@ import Notification from "../models/Notification.js";
 import NewsletterSubscriber from "../models/NewsletterSubscriber.js";
 import User from "../models/User.js";
 import { computeOrganizerLockState } from "../utils/organizerLock.js";
+import { isStrictObjectId } from "../utils/objectId.js";
 
 // Active SSE client connections keyed by userId string
 // Value: Set of response objects (supports multiple tabs per user)
 const sseClients = new Map();
 
 // Active WebRTC peer sessions by room or peerId
-// Map of roomId -> Map of peerId -> { userId, res }
+// Map of roomId -> Map of peerId -> { userId, joinedAt }
 const webrtcRooms = new Map();
+
+// Short-lived, single-use SSE stream tickets (60s TTL)
+const SSE_TICKET_TTL_MS = 60 * 1000;
+const sseTickets = new Map();
+
+const pruneExpiredSseTickets = (now = Date.now()) => {
+    for (const [ticket, entry] of sseTickets.entries()) {
+        if (!entry || entry.expiresAt <= now) {
+            sseTickets.delete(ticket);
+        }
+    }
+};
+
+export const issueSseTicket = ({ userId, sessionId = null, role = "user" }) => {
+    const now = Date.now();
+    pruneExpiredSseTickets(now);
+    if (sseTickets.size >= 5000) {
+        const oldest = sseTickets.keys().next().value;
+        if (oldest) sseTickets.delete(oldest);
+    }
+    const ticket = crypto.randomBytes(24).toString("hex");
+    sseTickets.set(ticket, {
+        userId: String(userId),
+        sessionId: sessionId || null,
+        role: String(role || "user"),
+        expiresAt: now + SSE_TICKET_TTL_MS,
+    });
+    return { ticket, expiresIn: 60 };
+};
+
+export const consumeSseTicket = (rawTicket) => {
+    if (!rawTicket || typeof rawTicket !== "string") return null;
+    const clean = rawTicket.trim();
+    if (!clean) return null;
+    const entry = sseTickets.get(clean);
+    sseTickets.delete(clean);
+    if (!entry || entry.expiresAt <= Date.now()) {
+        return null;
+    }
+    return entry;
+};
+
+export const closeAllSseClients = () => {
+    for (const clients of sseClients.values()) {
+        for (const res of clients) {
+            try {
+                res.end?.();
+            } catch {
+                try {
+                    res.destroy?.();
+                } catch {
+                    // ignore stream cleanup errors during shutdown
+                }
+            }
+        }
+        clients.clear();
+    }
+    sseClients.clear();
+    webrtcRooms.clear();
+    sseTickets.clear();
+};
 
 /**
  * Register an SSE client for real-time notifications
@@ -145,7 +207,7 @@ export const checkAndSendOrganizerProfileReminder = async (user) => {
 
     const userId = user._id || user.id;
     if (!userId) return null;
-    const recipientId = mongoose.Types.ObjectId.isValid(userId)
+    const recipientId = isStrictObjectId(String(userId))
         ? new mongoose.Types.ObjectId(userId.toString())
         : userId;
 
@@ -223,14 +285,20 @@ export const handleWebRtcSignal = (senderUserId, { room = "global", targetPeerId
         return { success: true };
     }
 
-    // Forward offer / answer / candidate to target peer
+    // Forward offer / answer / candidate to target peer (sender must be in room; SSE delivery requires target peer in room)
     if (targetPeerId && ["offer", "answer", "candidate"].includes(type)) {
-        sendDirectSignal(targetPeerId, {
-            type: `webrtc_${type}`,
-            fromPeerId: senderId,
-            signalData,
-            room,
-        });
+        if (!roomPeers.has(senderId)) {
+            return { success: false, error: "Sender has not joined this room" };
+        }
+        const targetId = targetPeerId.toString();
+        if (roomPeers.has(targetId)) {
+            sendDirectSignal(targetId, {
+                type: `webrtc_${type}`,
+                fromPeerId: senderId,
+                signalData,
+                room,
+            });
+        }
         return { success: true };
     }
 
@@ -312,7 +380,7 @@ export const subscribeToNewsletter = async ({
 
     // Check if a registered user matches this email or userId
     let matchedUser = null;
-    if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+    if (userId && isStrictObjectId(String(userId))) {
         matchedUser = await User.findById(userId);
     }
     if (!matchedUser) {
@@ -386,7 +454,7 @@ export const unsubscribeFromNewsletter = async ({ email, token, userId = null })
         query = { unsubscribeToken: cleanToken };
     } else if (cleanEmail) {
         query = { email: cleanEmail };
-    } else if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+    } else if (userId && isStrictObjectId(String(userId))) {
         query = { user: userId };
     }
 
@@ -495,6 +563,9 @@ export const notificationService = {
     handleWebRtcSignal,
     registerSseClient,
     removeUserFromWebRtcRooms,
+    issueSseTicket,
+    consumeSseTicket,
+    closeAllSseClients,
     subscribeToNewsletter,
     unsubscribeFromNewsletter,
     getActiveNewsletterSubscribers,

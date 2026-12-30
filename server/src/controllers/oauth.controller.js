@@ -13,6 +13,7 @@ import {
 } from "../config/permissions.js";
 import { normalizeUsername } from "../utils/usernameValidation.js";
 import { extractTokenFromRequest } from "../utils/cookies.js";
+import { redeemTokenJti } from "../utils/tokenNonceStore.js";
 import sendEmail from "../utils/sendEmail.js";
 import { sanitizeUser } from "./user.controller.js";
 import { createSuspensionPayload } from "./auth.controller.js";
@@ -50,12 +51,36 @@ function verifyOtpHash(submittedOtp, expectedHash) {
 }
 
 /**
+ * Resolves the authoritative OAuth callback base origin without trusting arbitrary Host headers.
+ */
+function resolveOAuthCallbackBaseOrigin(req) {
+    const configured =
+        process.env.OAUTH_CALLBACK_BASE_URL ||
+        process.env.BASE_URL ||
+        process.env.RENDER_EXTERNAL_URL ||
+        "";
+    if (String(configured).trim()) {
+        return String(configured).trim().replace(/\/+$/, "");
+    }
+
+    if (process.env.NODE_ENV !== "production") {
+        const rawHost = typeof req?.get === "function" ? req.get("host") : req?.headers?.host;
+        const cleanHost = typeof rawHost === "string" ? rawHost.trim() : "";
+        if (/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanHost)) {
+            const proto = req?.protocol === "https" ? "https" : "http";
+            return `${proto}://${cleanHost}`;
+        }
+        return `http://localhost:${process.env.PORT || 5000}`;
+    }
+
+    return "";
+}
+
+/**
  * Reads runtime OAuth credentials and configuration for supported providers (Google only).
  */
 export function getOAuthConfig(provider, req) {
-    const baseApiOrigin =
-        process.env.OAUTH_CALLBACK_BASE_URL ||
-        (req ? `${req.protocol}://${req.get("host")}` : "http://localhost:5000");
+    const baseApiOrigin = resolveOAuthCallbackBaseOrigin(req);
 
     if (provider !== "google") {
         return null;
@@ -70,12 +95,14 @@ export function getOAuthConfig(provider, req) {
         tokenUrl: "https://oauth2.googleapis.com/token",
         userInfoUrl: "https://www.googleapis.com/oauth2/v3/userinfo",
         scopes: ["openid", "email", "profile"],
-        redirectUri: `${baseApiOrigin.replace(/\/+$/, "")}/api/auth/oauth/google/callback`,
+        redirectUri: baseApiOrigin
+            ? `${baseApiOrigin}/api/auth/oauth/google/callback`
+            : "",
     };
 
     return {
         ...cfg,
-        configured: Boolean(cfg.clientId && cfg.clientSecret),
+        configured: Boolean(cfg.clientId && cfg.clientSecret && cfg.redirectUri),
     };
 }
 
@@ -371,7 +398,7 @@ export const initiateOAuth = async (req, res, next) => {
                 return redirectWithOAuthError(res, mode, "auth_required");
             }
             try {
-                const decodedAuth = jwt.verify(authToken, process.env.JWT_SECRET);
+                const decodedAuth = jwt.verify(authToken, process.env.JWT_SECRET, { algorithms: ["HS256"] });
                 const authUser = await User.findById(decodedAuth.id).select("_id security.accountDeleted");
                 if (!authUser || authUser.security?.accountDeleted) {
                     if (req.query.format === "json") {
@@ -425,7 +452,7 @@ export const handleOAuthCallback = async (req, res) => {
 
     let decodedState = {};
     try {
-        decodedState = jwt.verify(String(state || ""), process.env.JWT_SECRET);
+        decodedState = jwt.verify(String(state || ""), process.env.JWT_SECRET, { algorithms: ["HS256"] });
     } catch {
         return redirectWithOAuthError(res, "signin", "invalid_oauth_state");
     }
@@ -504,7 +531,7 @@ export const handleOAuthCallback = async (req, res) => {
         if (connectedUser) {
             if (connectedUser.security?.accountDeleted) {
                 const { recoveryToken } = createSuspensionPayload(connectedUser);
-                return redirectWithOAuthError(res, mode, "account_suspended", { recoveryToken });
+                return res.redirect(`${clientUrl}/auth/signin/recovery/${encodeURIComponent(recoveryToken)}`);
             }
 
             const existingProviders = Array.isArray(connectedUser.oauth?.providers)
@@ -546,7 +573,7 @@ export const handleOAuthCallback = async (req, res) => {
         const existingByEmail = profile.email ? await User.findOne({ email: profile.email }) : null;
         if (existingByEmail?.security?.accountDeleted) {
             const { recoveryToken } = createSuspensionPayload(existingByEmail);
-            return redirectWithOAuthError(res, mode, "account_suspended", { recoveryToken });
+            return res.redirect(`${clientUrl}/auth/signin/recovery/${encodeURIComponent(recoveryToken)}`);
         }
 
         const targetEmail = existingByEmail?.email || profile.email;
@@ -621,7 +648,7 @@ export const verifyConnectOtp = async (req, res, next) => {
 
         let decoded;
         try {
-            decoded = jwt.verify(challengeToken, process.env.JWT_SECRET);
+            decoded = jwt.verify(challengeToken, process.env.JWT_SECRET, { algorithms: ["HS256"] });
         } catch {
             throw new ApiError(401, "Google verification challenge has expired or is invalid");
         }
@@ -746,7 +773,7 @@ export const resendConnectOtp = async (req, res, next) => {
 
         let decoded;
         try {
-            decoded = jwt.verify(challengeToken, process.env.JWT_SECRET);
+            decoded = jwt.verify(challengeToken, process.env.JWT_SECRET, { algorithms: ["HS256"] });
         } catch {
             throw new ApiError(401, "Google verification challenge has expired or is invalid");
         }
@@ -876,13 +903,21 @@ export const exchangeOAuthCode = async (req, res, next) => {
 
         let decoded;
         try {
-            decoded = jwt.verify(code, process.env.JWT_SECRET);
+            decoded = jwt.verify(code, process.env.JWT_SECRET, { algorithms: ["HS256"] });
         } catch {
             throw new ApiError(401, "OAuth sign-in code has expired or is invalid");
         }
 
         if (decoded?.type !== "oauth_exchange" || !decoded?.uid) {
             throw new ApiError(401, "Invalid OAuth exchange payload");
+        }
+
+        const tokenNonce =
+            decoded.jti ||
+            `oauth_tok_${crypto.createHash("sha256").update(code).digest("hex")}`;
+        const redeemed = await redeemTokenJti(tokenNonce, 2 * 60 * 1000);
+        if (!redeemed) {
+            throw new ApiError(401, "OAuth sign-in code has already been used");
         }
 
         const user = await User.findById(decoded.uid);

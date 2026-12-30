@@ -4,9 +4,16 @@
  * (LibreTranslate / MyMemory primary + Lingva fallback) with in-memory TTL caching.
  */
 
+import { ProviderCircuitBreaker } from "../utils/circuitBreaker.js";
+
 const translationCache = new Map();
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const MAX_CACHE_ENTRIES = 10000;
+const translationCircuitBreaker = new ProviderCircuitBreaker({
+    failureThreshold: 3,
+    cooldownMs: 3 * 60 * 1000,
+    rateLimitCooldownMs: 10 * 60 * 1000,
+});
 
 function normalizeLang(lang = "en") {
     const clean = String(lang || "en").trim().toLowerCase();
@@ -38,7 +45,11 @@ async function fetchWithTimeout(url, timeoutMs = 4500, fetchOptions = {}) {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
         const res = await fetch(url, { ...fetchOptions, signal: controller.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+            const err = new Error(`HTTP ${res.status}`);
+            err.status = res.status;
+            throw err;
+        }
         return await res.json();
     } finally {
         clearTimeout(timer);
@@ -58,7 +69,7 @@ export async function translateText(text, targetLang = "en", sourceLang = "en") 
     if (cached !== null) return cached;
 
     // 1. Configurable LibreTranslate endpoint (if configured via LIBRETRANSLATE_URL)
-    if (process.env.LIBRETRANSLATE_URL) {
+    if (process.env.LIBRETRANSLATE_URL && !translationCircuitBreaker.isOpen("libretranslate")) {
         try {
             const endpoint = `${String(process.env.LIBRETRANSLATE_URL).replace(/\/+$/, "")}/translate`;
             const data = await fetchWithTimeout(endpoint, 5000, {
@@ -75,46 +86,57 @@ export async function translateText(text, targetLang = "en", sourceLang = "en") 
                 }),
             });
             if (data?.translatedText && typeof data.translatedText === "string") {
+                translationCircuitBreaker.recordSuccess("libretranslate");
                 setCached(cacheKey, data.translatedText);
                 return data.translatedText;
             }
-        } catch {
-            // Fall through to public APIs
+            translationCircuitBreaker.recordFailure("libretranslate");
+        } catch (err) {
+            translationCircuitBreaker.recordFailure("libretranslate", err?.status);
         }
     }
 
     // 2. Primary Public API: MyMemory Translation API
-    try {
-        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
-            trimmed.slice(0, 500)
-        )}&langpair=${encodeURIComponent(`${src}|${tgt}`)}`;
-        const data = await fetchWithTimeout(url);
-        const translated = data?.responseData?.translatedText;
-        if (
-            data?.responseStatus === 200 &&
-            translated &&
-            typeof translated === "string" &&
-            !translated.toUpperCase().includes("MYMEMORY WARNING")
-        ) {
-            setCached(cacheKey, translated);
-            return translated;
+    if (!translationCircuitBreaker.isOpen("mymemory")) {
+        try {
+            const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
+                trimmed.slice(0, 500)
+            )}&langpair=${encodeURIComponent(`${src}|${tgt}`)}`;
+            const data = await fetchWithTimeout(url);
+            const translated = data?.responseData?.translatedText;
+            if (
+                data?.responseStatus === 200 &&
+                translated &&
+                typeof translated === "string" &&
+                !translated.toUpperCase().includes("MYMEMORY WARNING")
+            ) {
+                translationCircuitBreaker.recordSuccess("mymemory");
+                setCached(cacheKey, translated);
+                return translated;
+            }
+            const status = data?.responseStatus === 429 ? 429 : null;
+            translationCircuitBreaker.recordFailure("mymemory", status);
+        } catch (err) {
+            translationCircuitBreaker.recordFailure("mymemory", err?.status);
         }
-    } catch {
-        // Fallback below
     }
 
     // 3. Secondary Public API: Lingva Translate
-    try {
-        const url = `https://lingva.ml/api/v1/${encodeURIComponent(src)}/${encodeURIComponent(
-            tgt
-        )}/${encodeURIComponent(trimmed.slice(0, 500))}`;
-        const data = await fetchWithTimeout(url);
-        if (data?.translation && typeof data.translation === "string") {
-            setCached(cacheKey, data.translation);
-            return data.translation;
+    if (!translationCircuitBreaker.isOpen("lingva")) {
+        try {
+            const url = `https://lingva.ml/api/v1/${encodeURIComponent(src)}/${encodeURIComponent(
+                tgt
+            )}/${encodeURIComponent(trimmed.slice(0, 500))}`;
+            const data = await fetchWithTimeout(url);
+            if (data?.translation && typeof data.translation === "string") {
+                translationCircuitBreaker.recordSuccess("lingva");
+                setCached(cacheKey, data.translation);
+                return data.translation;
+            }
+            translationCircuitBreaker.recordFailure("lingva");
+        } catch (err) {
+            translationCircuitBreaker.recordFailure("lingva", err?.status);
         }
-    } catch {
-        // Fallback to original text
     }
 
     return raw;

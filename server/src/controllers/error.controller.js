@@ -4,6 +4,7 @@ import AuditLog from "../models/AuditLog.js";
 import { getOrCreatePlatformSettings } from "../models/PlatformSettings.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { isStrictObjectId } from "../utils/objectId.js";
 import { sanitizeLogData } from "../utils/logError.js";
 
 /**
@@ -172,7 +173,7 @@ export const getErrors = async (req, res, next) => {
 
 export const getErrorById = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid error log ID");
         }
 
@@ -202,7 +203,7 @@ export const getErrorById = async (req, res, next) => {
  */
 export const updateErrorStatus = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid error log ID");
         }
 
@@ -254,7 +255,7 @@ export const resolveError = async (req, res, next) => {
 
 export const toggleErrorMark = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid error log ID");
         }
 

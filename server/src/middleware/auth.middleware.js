@@ -10,7 +10,7 @@ export const protect = async (req, res, next) => {
             return res.status(401).json({ message: "Not authorized" });
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
 
         if (decoded.accountType === "scanner" || decoded.role === "scanner") {
             const scanner = await ScannerAccess.findById(decoded.id).lean();

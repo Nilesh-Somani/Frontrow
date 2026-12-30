@@ -8,18 +8,10 @@ import {
     encryptTicketPayload,
     generateTicketCode,
 } from "./ticketCrypto.js";
+import { escapeCssUrl, escapeHtml } from "./sanitizeHtml.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-function escapeHtml(value) {
-    return String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-}
 
 function resolveTicketTheme(booking, event) {
     const ticketName = String(booking?.ticket?.name || "").toLowerCase();
@@ -133,7 +125,11 @@ export const generateTicketPdf = async (booking, event) => {
             event?.images?.card?.url ||
             booking?.historicalSnapshot?.coverImage ||
             "";
-        const coverBgStyle = coverUrl ? `url('${coverUrl.replace(/'/g, "%27")}')` : "none";
+        const safeCssCoverUrl = escapeCssUrl(coverUrl);
+        const coverBgStyle = safeCssCoverUrl ? `url('${safeCssCoverUrl}')` : "none";
+        const safeQrSrc = String(booking.qrCode || "").startsWith("data:image/")
+            ? escapeHtml(booking.qrCode)
+            : "";
 
         const currencyCode = booking.currency || event?.currency || "INR";
         const amountNum = Number(booking.amountPaid || 0);
@@ -168,7 +164,7 @@ export const generateTicketPdf = async (booking, event) => {
             "{{modeBadgeText}}":
                 mode === "online" ? "Online Access" : mode === "hybrid" ? "Venue + Stream" : "Gate Check-In",
             "{{statusLabel}}": escapeHtml((booking.status || "confirmed").toUpperCase()),
-            "{{qrCode}}": booking.qrCode || "",
+            "{{qrCode}}": safeQrSrc,
             "{{coverBgStyle}}": coverBgStyle,
             "{{themeGradient}}": theme.themeGradient,
             "{{themeAccent}}": theme.themeAccent,

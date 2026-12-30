@@ -33,12 +33,6 @@ export function extractTokenFromRequest(req) {
             return bearer;
         }
     }
-    if (typeof req?.query?.token === "string") {
-        const queryToken = req.query.token.trim();
-        if (queryToken && queryToken !== "null" && queryToken !== "undefined") {
-            return queryToken;
-        }
-    }
     const cookies = parseCookies(req);
     return cookies[AUTH_COOKIE_NAME] || cookies.authToken || null;
 }

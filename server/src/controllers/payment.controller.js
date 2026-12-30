@@ -44,6 +44,14 @@ const UPLOADS_DIR = path.resolve(__dirname, "../../uploads");
 
 const ZERO_DECIMAL_CURRENCIES = new Set(["JPY", "KRW", "VND", "CLP", "PYG", "UGX", "RWF"]);
 
+function timingSafeEqualStrings(a, b) {
+    if (typeof a !== "string" || typeof b !== "string") return false;
+    const bufA = Buffer.from(a, "utf8");
+    const bufB = Buffer.from(b, "utf8");
+    if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function isCloudinaryConfigured() {
     const name = process.env.CLOUDINARY_CLOUD_NAME || process.env.CLOUDINARY_NAME;
     const key = process.env.CLOUDINARY_API_KEY;
@@ -322,7 +330,12 @@ export const createOrganizerRegistrationOrder = async (req, res, next) => {
                     currency: "INR",
                 };
             } else {
-                throw new ApiError(500, "Failed to initiate organizer registration payment: " + (rzpErr?.error?.description || rzpErr?.message || "Gateway error"));
+                const detail = rzpErr?.error?.description || rzpErr?.message || "Gateway error";
+                const safeMsg =
+                    process.env.NODE_ENV === "production"
+                        ? "Failed to initiate organizer registration payment"
+                        : "Failed to initiate organizer registration payment: " + detail;
+                throw new ApiError(500, safeMsg);
             }
         }
 
@@ -399,7 +412,7 @@ export const verifyOrganizerRegistrationPayment = async (req, res, next) => {
                     .createHmac("sha256", gateway.keySecret)
                     .update(`${razorpay_order_id}|${razorpay_payment_id}`)
                     .digest("hex");
-                if (!razorpay_signature || expected !== razorpay_signature) {
+                if (!razorpay_signature || !timingSafeEqualStrings(expected, String(razorpay_signature))) {
                     throw new ApiError(400, "Payment verification failed");
                 }
             }
@@ -863,10 +876,11 @@ export const createOrder = async (req, res, next) => {
                         currency: orderCurrency.toLowerCase(),
                     };
                 } else {
-                    throw new ApiError(
-                        500,
-                        "Failed to initiate Stripe checkout: " + (stripeErr?.message || "Gateway error")
-                    );
+                    const safeMsg =
+                        process.env.NODE_ENV === "production"
+                            ? "Failed to initiate Stripe checkout"
+                            : "Failed to initiate Stripe checkout: " + (stripeErr?.message || "Gateway error");
+                    throw new ApiError(500, safeMsg);
                 }
             }
 
@@ -999,7 +1013,11 @@ export const createOrder = async (req, res, next) => {
                 };
             } else {
                 const detail = razorpayErr?.error?.description || razorpayErr?.message || "Gateway rejected order";
-                throw new ApiError(500, "Failed to initiate payment: " + detail);
+                const safeMsg =
+                    process.env.NODE_ENV === "production"
+                        ? "Failed to initiate payment"
+                        : "Failed to initiate payment: " + detail;
+                throw new ApiError(500, safeMsg);
             }
         }
 
@@ -1344,7 +1362,7 @@ export const verifyPayment = async (req, res, next) => {
                         .update(sign)
                         .digest("hex");
 
-                    if (!razorpay_signature || expected !== razorpay_signature) {
+                    if (!razorpay_signature || !timingSafeEqualStrings(expected, String(razorpay_signature))) {
                         throw new ApiError(400, "Payment verification failed");
                     }
                 }

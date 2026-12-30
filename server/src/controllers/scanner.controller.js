@@ -5,6 +5,7 @@ import ScannerAccess from "../models/ScannerAccess.js";
 import Event from "../models/Event.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { isStrictObjectId } from "../utils/objectId.js";
 
 function generateReadablePasscode(length = 8) {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -80,7 +81,7 @@ export const createOrganizerScanners = async (req, res, next) => {
         let resolvedExpiry = null;
 
         if (scope === "temporary") {
-            if (!eventId || !mongoose.Types.ObjectId.isValid(eventId)) {
+            if (!eventId || !isStrictObjectId(eventId)) {
                 throw new ApiError(400, "A valid eventId is required for temporary event scanner access");
             }
             const evQuery =
@@ -193,7 +194,7 @@ export const updateOrganizerScanner = async (req, res, next) => {
         }
 
         const { id } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isStrictObjectId(id)) {
             throw new ApiError(400, "Invalid scanner ID");
         }
 
@@ -259,7 +260,7 @@ export const deleteOrganizerScanner = async (req, res, next) => {
         }
 
         const { id } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isStrictObjectId(id)) {
             throw new ApiError(400, "Invalid scanner ID");
         }
 

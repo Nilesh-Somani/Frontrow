@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import express from "express";
 import cors from "cors";
 import { ApiError } from "./utils/ApiError.js";
+import { AUTH_COOKIE_NAME, parseCookies } from "./utils/cookies.js";
 import { errorHandler } from "./middleware/error.middleware.js";
 import { auditLogger } from "./middleware/audit.middleware.js";
 import {
@@ -55,15 +56,30 @@ const parseOrigins = (raw = "") =>
         .map((o) => o.trim().replace(/\/+$/, ""))
         .filter(Boolean);
 
-const isProd = process.env.NODE_ENV === "production";
-const allowedOrigins = Array.from(
-    new Set([
-        ...parseOrigins(process.env.FRONTEND_URL),
-        ...parseOrigins(process.env.CLIENT_URL),
-        ...parseOrigins(process.env.RENDER_EXTERNAL_URL),
-        ...(!isProd ? ["http://localhost:5173", "http://127.0.0.1:5173"] : []),
-    ])
-);
+const getAllowedOrigins = () => {
+    const isProdEnv = process.env.NODE_ENV === "production";
+    return Array.from(
+        new Set([
+            ...parseOrigins(process.env.FRONTEND_URL),
+            ...parseOrigins(process.env.CLIENT_URL),
+            ...parseOrigins(process.env.CORS_ORIGIN),
+            ...parseOrigins(process.env.ALLOWED_ORIGINS),
+            ...parseOrigins(process.env.RENDER_EXTERNAL_URL),
+            ...(!isProdEnv ? ["http://localhost:5173", "http://127.0.0.1:5173"] : []),
+        ])
+    );
+};
+
+const isOriginAllowed = (candidateOrigin) => {
+    if (!candidateOrigin || typeof candidateOrigin !== "string") return false;
+    const normalized = candidateOrigin.trim().replace(/\/+$/, "");
+    if (!normalized || normalized.toLowerCase() === "null") return false;
+    if (getAllowedOrigins().includes(normalized)) return true;
+    if (process.env.NODE_ENV !== "production") {
+        return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized);
+    }
+    return false;
+};
 
 const corsOptions = {
     origin: (origin, callback) => {
@@ -71,7 +87,7 @@ const corsOptions = {
             return callback(null, true);
         }
         const normalizedOrigin = String(origin).trim().replace(/\/+$/, "");
-        if (allowedOrigins.includes(normalizedOrigin)) {
+        if (getAllowedOrigins().includes(normalizedOrigin)) {
             return callback(null, true);
         }
         if (process.env.NODE_ENV !== "production") {
@@ -87,6 +103,56 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
+
+/* ---------- CROSS-SITE COOKIE CSRF ORIGIN / REFERER VALIDATION ---------- */
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const cookieCsrfGuard = (req, res, next) => {
+    if (!MUTATION_METHODS.has(String(req.method || "").toUpperCase())) {
+        return next();
+    }
+
+    const cookies = parseCookies(req);
+    const hasAuthCookie = Boolean(cookies[AUTH_COOKIE_NAME] || cookies.authToken);
+    if (!hasAuthCookie) {
+        return next();
+    }
+
+    const authHeader = req.headers?.authorization;
+    const bearerToken =
+        authHeader && authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1]?.trim() : "";
+    if (bearerToken && bearerToken !== "null" && bearerToken !== "undefined") {
+        return next();
+    }
+
+    const rawOrigin = typeof req.headers?.origin === "string" ? req.headers.origin.trim() : "";
+    const rawReferer = typeof req.headers?.referer === "string" ? req.headers.referer.trim() : "";
+
+    let requestOrigin = "";
+    if (rawOrigin) {
+        requestOrigin = rawOrigin;
+    } else if (rawReferer) {
+        try {
+            requestOrigin = new URL(rawReferer).origin;
+        } catch {
+            return next(new ApiError(403, "Invalid request referer origin"));
+        }
+    }
+
+    if (!requestOrigin) {
+        if (process.env.NODE_ENV === "production" && process.env.CROSS_SITE_COOKIES === "true") {
+            return next(new ApiError(403, "Missing Origin or Referer header for cross-site cookie request"));
+        }
+        return next();
+    }
+
+    if (!isOriginAllowed(requestOrigin)) {
+        return next(new ApiError(403, "Cross-origin cookie mutation blocked by CSRF policy"));
+    }
+
+    return next();
+};
+
+app.use(cookieCsrfGuard);
 
 /* ---------- RAW WEBHOOK PARSER BEFORE JSON BODY PARSER ---------- */
 app.use("/api/payments/webhook", express.raw({ type: "application/json" }));

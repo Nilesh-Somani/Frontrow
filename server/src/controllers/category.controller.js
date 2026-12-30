@@ -6,6 +6,7 @@ import Event from "../models/Event.js";
 import User from "../models/User.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { isStrictObjectId } from "../utils/objectId.js";
 import {
     validateSingleTypeCategoryName,
     CURATED_SINGLE_TYPE_CATEGORIES,
@@ -178,7 +179,7 @@ export const getAllCategories = async (req, res, next) => {
             if (req.user?._id) {
                 orConditions.push({ ownerOrganizer: req.user._id });
             }
-            if (req.query.eventId && mongoose.Types.ObjectId.isValid(req.query.eventId)) {
+            if (req.query.eventId && isStrictObjectId(req.query.eventId)) {
                 orConditions.push({ scopedEvent: req.query.eventId });
             }
             query = { isActive: true, $or: orConditions };
@@ -293,7 +294,7 @@ export const getAllCategories = async (req, res, next) => {
  */
 export const reviewCategoryScope = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid category ID");
         }
         const { decision = "approve_global", scope = "organizer" } = req.body;
@@ -353,7 +354,7 @@ export const reviewCategoryScope = async (req, res, next) => {
  */
 export const getCategoryById = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid category ID");
         }
 
@@ -395,7 +396,7 @@ export const getCategoryById = async (req, res, next) => {
  */
 export const updateCategory = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid category ID");
         }
 
@@ -437,7 +438,7 @@ export const updateCategory = async (req, res, next) => {
  */
 export const deleteCategory = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid category ID");
         }
 

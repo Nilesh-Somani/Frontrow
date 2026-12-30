@@ -1,25 +1,7 @@
-import mongoose from "mongoose";
 import AuditLog from "../models/AuditLog.js";
+import { resolveValidObjectId } from "../utils/objectId.js";
 
-/**
- * Resolves a valid 24-character MongoDB ObjectId from a raw parameter or composite slug--id.
- * Returns null if the value is a username, slug, or non-ObjectId string.
- */
-export function resolveValidObjectId(raw) {
-  if (!raw || typeof raw !== "string") {
-    if (raw instanceof mongoose.Types.ObjectId) return raw;
-    return null;
-  }
-  const trimmed = raw.trim();
-  if (/^[0-9a-fA-F]{24}$/.test(trimmed)) {
-    return trimmed;
-  }
-  const compositeMatch = trimmed.match(/^.+--([0-9a-fA-F]{24})$/);
-  if (compositeMatch) {
-    return compositeMatch[1];
-  }
-  return null;
-}
+export { resolveValidObjectId };
 
 function extractSafeErrorMessage(data) {
   if (data === undefined || data === null) return undefined;

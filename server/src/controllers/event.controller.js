@@ -9,6 +9,8 @@ import { sendNotification } from "../services/notification.service.js";
 import sendEmail from "../utils/sendEmail.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
+import { isStrictObjectId, resolveValidObjectId } from "../utils/objectId.js";
+import { escapeHtml, sanitizeHttpUrl } from "../utils/sanitizeHtml.js";
 import { computeCanonicalEventTimestamps } from "../utils/eventLifecycle.js";
 import { checkAnyUserPermission } from "../middleware/permission.middleware.js";
 import { getExchangeRates, refreshExchangeRates } from "../services/currency.service.js";
@@ -52,12 +54,19 @@ function formatOrdinalEdition(num) {
 
 function resolveEventQueryByParam(rawParam) {
     const param = String(rawParam || "").trim();
-    const compositeMatch = param.match(/^.+--([0-9a-fA-F]{24})$/);
-    const extractedId = compositeMatch ? compositeMatch[1] : param;
-    const isObjectId = /^[0-9a-fA-F]{24}$/.test(extractedId) && mongoose.isValidObjectId(extractedId);
-    return isObjectId
-        ? { _id: extractedId, isDeleted: false }
+    const validId = resolveValidObjectId(param);
+    return validId
+        ? { _id: validId, isDeleted: false }
         : { slug: param, isDeleted: false };
+}
+
+function handleUnexpectedEventError(error, res, next, devFallbackPrefix) {
+    if (typeof next === "function") {
+        return next(error);
+    }
+    const isProd = process.env.NODE_ENV === "production";
+    const message = isProd ? "Internal server error" : `${devFallbackPrefix}: ${error.message}`;
+    return res.status(500).json(new ApiResponse(500, null, message));
 }
 
 function isUserInvitedToEvent(event, user) {
@@ -82,7 +91,7 @@ function formatEventRouteSegment(event) {
  * Status will always be "pending" initially
  * =========================================================
  */
-export const createEvent = async (req, res) => {
+export const createEvent = async (req, res, next) => {
     try {
         const {
             title,
@@ -197,7 +206,7 @@ export const createEvent = async (req, res) => {
         let resolvedEditionNumber = Math.max(1, Number(requestedEditionNumber) || 1);
         let resolvedParentEventId = null;
 
-        if (parentEvent && mongoose.isValidObjectId(parentEvent)) {
+        if (parentEvent && isStrictObjectId(parentEvent)) {
             const parentDoc = await Event.findOne({ _id: parentEvent, isDeleted: false });
             if (parentDoc) {
                 resolvedParentEventId = parentDoc._id;
@@ -292,9 +301,7 @@ export const createEvent = async (req, res) => {
             )
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to create event: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to create event");
     }
 };
 
@@ -304,7 +311,7 @@ export const createEvent = async (req, res) => {
  * Supports search, category, location & sorting
  * =========================================================
  */
-export const getApprovedEvents = async (req, res) => {
+export const getApprovedEvents = async (req, res, next) => {
     try {
         let {
             search,
@@ -415,7 +422,7 @@ export const getApprovedEvents = async (req, res) => {
 
         // 🏷️ CATEGORY RESOLUTION (Supports Slug, Name, or ObjectId)
         if (category && category !== "all" && category !== "All") {
-            if (mongoose.Types.ObjectId.isValid(category)) {
+            if (isStrictObjectId(category)) {
                 query.categories = category;
             } else {
                 const escapedCategory = escapeRegex(category);
@@ -500,13 +507,11 @@ export const getApprovedEvents = async (req, res) => {
             )
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to fetch events: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch events");
     }
 };
 
-export const getBaseEventFilters = async (req, res) => {
+export const getBaseEventFilters = async (req, res, next) => {
     try {
         const events = await Event.find({
             approvalStatus: "approved",
@@ -534,11 +539,11 @@ export const getBaseEventFilters = async (req, res) => {
             tags: tags.filter(Boolean),
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch event filters");
     }
 };
 
-export const getEventTags = async (req, res) => {
+export const getEventTags = async (req, res, next) => {
     try {
         const tags = await Event.distinct("tags", {
             approvalStatus: "approved",
@@ -549,13 +554,11 @@ export const getEventTags = async (req, res) => {
             new ApiResponse(200, { tags: tags.filter(Boolean) }, "Tags fetched successfully")
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to fetch tags: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch tags");
     }
 };
 
-export const getFeaturedEvents = async (req, res) => {
+export const getFeaturedEvents = async (req, res, next) => {
     try {
         const events = await Event.find({
             eventType: "public",
@@ -572,13 +575,11 @@ export const getFeaturedEvents = async (req, res) => {
             new ApiResponse(200, { events: events.map(normalizeEventCurrencyMeta), count: events.length }, "Featured events fetched successfully")
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to fetch featured events: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch featured events");
     }
 };
 
-export const getUpcomingEvents = async (req, res) => {
+export const getUpcomingEvents = async (req, res, next) => {
     try {
         const { category, limit = 6 } = req.query;
         const now = new Date();
@@ -595,7 +596,7 @@ export const getUpcomingEvents = async (req, res) => {
         };
 
         if (category && category !== "all" && category !== "All") {
-            if (mongoose.Types.ObjectId.isValid(category)) {
+            if (isStrictObjectId(category)) {
                 query.categories = category;
             } else {
                 const escapedCategory = escapeRegex(category);
@@ -624,13 +625,11 @@ export const getUpcomingEvents = async (req, res) => {
             new ApiResponse(200, { events: events.map(normalizeEventCurrencyMeta), count: events.length }, "Upcoming events fetched successfully")
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to fetch upcoming events: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch upcoming events");
     }
 };
 
-export const getDependentEventFilters = async (req, res) => {
+export const getDependentEventFilters = async (req, res, next) => {
     try {
         const { category, location, search } = req.query;
 
@@ -690,9 +689,7 @@ export const getDependentEventFilters = async (req, res) => {
 
         return res.json({ categories, locations });
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to fetch dependent event filters: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch dependent event filters");
     }
 };
 
@@ -703,7 +700,7 @@ export const getDependentEventFilters = async (req, res) => {
  * Attaches visible recurring series editions & moderates taken-down reviews
  * =========================================================
  */
-export const getEventById = async (req, res) => {
+export const getEventById = async (req, res, next) => {
     try {
         const query = resolveEventQueryByParam(req.params.id);
 
@@ -795,9 +792,7 @@ export const getEventById = async (req, res) => {
             new ApiResponse(200, { event: normalizeEventCurrencyMeta(eventObj) }, "Event fetched successfully")
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to fetch event: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch event");
     }
 };
 
@@ -807,7 +802,7 @@ export const getEventById = async (req, res) => {
  * Includes pending / approved / rejected
  * =========================================================
  */
-export const getMyEvents = async (req, res) => {
+export const getMyEvents = async (req, res, next) => {
     try {
         let { page = 1, limit = 20 } = req.query;
         page = Math.max(1, Number(page) || 1);
@@ -838,9 +833,7 @@ export const getMyEvents = async (req, res) => {
             )
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to fetch organizer events: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch organizer events");
     }
 };
 
@@ -849,9 +842,9 @@ export const getMyEvents = async (req, res) => {
  * UPDATE EVENT (Organizer only, not after approval)
  * =========================================================
  */
-export const updateEvent = async (req, res) => {
+export const updateEvent = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             return res.status(400).json(new ApiResponse(400, null, "Invalid event ID"));
         }
 
@@ -922,9 +915,7 @@ export const updateEvent = async (req, res) => {
             new ApiResponse(200, { event }, "Event updated successfully")
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to update event: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to update event");
     }
 };
 
@@ -933,7 +924,7 @@ export const updateEvent = async (req, res) => {
  * GET PUBLIC PLATFORM STATS (Home Page Metrics)
  * =========================================================
  */
-export const getPlatformStats = async (req, res) => {
+export const getPlatformStats = async (req, res, next) => {
     try {
         const [eventsHosted, attendeesAgg, eventOrganizers, citiesRaw] = await Promise.all([
             Event.countDocuments({
@@ -979,9 +970,7 @@ export const getPlatformStats = async (req, res) => {
             new ApiResponse(200, { stats }, "Platform stats fetched successfully")
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to fetch platform stats: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to fetch platform stats");
     }
 };
 
@@ -990,9 +979,9 @@ export const getPlatformStats = async (req, res) => {
  * SOFT DELETE EVENT (Organizer only)
  * =========================================================
  */
-export const deleteEvent = async (req, res) => {
+export const deleteEvent = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             return res.status(400).json(new ApiResponse(400, null, "Invalid event ID"));
         }
 
@@ -1014,9 +1003,7 @@ export const deleteEvent = async (req, res) => {
             new ApiResponse(200, null, "Event deleted successfully")
         );
     } catch (error) {
-        return res.status(500).json(
-            new ApiResponse(500, null, "Failed to delete event: " + error.message)
-        );
+        return handleUnexpectedEventError(error, res, next, "Failed to delete event");
     }
 };
 
@@ -1367,6 +1354,14 @@ export const inviteEventUsers = async (req, res, next) => {
             });
         };
 
+        const safeEventTitle = escapeHtml(event.title);
+        const safeSenderName = escapeHtml(senderName);
+        const safeEventUrl = escapeHtml(sanitizeHttpUrl(eventUrl) || eventUrl);
+        const safeSignupUrl = escapeHtml(sanitizeHttpUrl(signupUrl) || signupUrl);
+        const safePersonalMessageHtml = personalMessage
+            ? escapeHtml(personalMessage).replace(/\n/g, "<br/>")
+            : "";
+
         const results = [];
         const emailJobs = [];
 
@@ -1399,6 +1394,9 @@ export const inviteEventUsers = async (req, res, next) => {
             }
 
             const eventDateLabel = event.date ? new Date(event.date).toDateString() : "Upcoming";
+            const safeDateLabel = escapeHtml(eventDateLabel);
+            const safeStartTime = escapeHtml(event.startTime || "");
+            const safeEmailHtml = escapeHtml(email);
 
             if (existingUser) {
                 await sendNotification({
@@ -1436,11 +1434,11 @@ export const inviteEventUsers = async (req, res, next) => {
                         `Hello ${existingUser.profile?.firstName || "there"},\n\n${senderName} invited you to "${event.title}" (${event.eventType === "private" ? "Private Event" : "Event"}).\nDate: ${eventDateLabel} ${event.startTime ? `at ${event.startTime}` : ""}\n${personalMessage ? `Personal note: ${personalMessage}\n` : ""}\nView Event Details & Book Tickets:\n${eventUrl}\n\nBest,\nFrontrow`,
                         {
                             html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
-                                <h2 style="color:#7c3aed;margin-top:0;">You're Invited to ${event.title}</h2>
-                                <p><strong>${senderName}</strong> has invited you to attend this ${event.eventType === "private" ? "private" : ""} event on Frontrow.</p>
-                                <p><strong>Date:</strong> ${eventDateLabel} ${event.startTime ? `at ${event.startTime}` : ""}</p>
-                                ${personalMessage ? `<blockquote style="border-left:3px solid #7c3aed;padding-left:12px;color:#4b5563;">${personalMessage}</blockquote>` : ""}
-                                <p style="margin-top:20px;"><a href="${eventUrl}" style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">View Event &amp; Reserve Seat</a></p>
+                                <h2 style="color:#7c3aed;margin-top:0;">You're Invited to ${safeEventTitle}</h2>
+                                <p><strong>${safeSenderName}</strong> has invited you to attend this ${event.eventType === "private" ? "private" : ""} event on Frontrow.</p>
+                                <p><strong>Date:</strong> ${safeDateLabel} ${safeStartTime ? `at ${safeStartTime}` : ""}</p>
+                                ${safePersonalMessageHtml ? `<blockquote style="border-left:3px solid #7c3aed;padding-left:12px;color:#4b5563;">${safePersonalMessageHtml}</blockquote>` : ""}
+                                <p style="margin-top:20px;"><a href="${safeEventUrl}" style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">View Event &amp; Reserve Seat</a></p>
                             </div>`,
                         }
                     )
@@ -1467,11 +1465,11 @@ export const inviteEventUsers = async (req, res, next) => {
                         `Hello,\n\n${senderName} invited you to "${event.title}" on Frontrow (${eventDateLabel}).\n${personalMessage ? `Personal note: ${personalMessage}\n` : ""}\nCreate your free Frontrow account using this email address (${email}) to view event details and reserve your spot:\n${signupUrl}\n\nOnce signed in, open the event here:\n${eventUrl}\n\nBest,\nFrontrow`,
                         {
                             html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
-                                <h2 style="color:#7c3aed;margin-top:0;">Private Event Invitation: ${event.title}</h2>
-                                <p><strong>${senderName}</strong> invited you to "${event.title}" on ${eventDateLabel}.</p>
-                                ${personalMessage ? `<blockquote style="border-left:3px solid #7c3aed;padding-left:12px;color:#4b5563;">${personalMessage}</blockquote>` : ""}
-                                <p>Sign up on Frontrow with <strong>${email}</strong> to unlock access and book tickets:</p>
-                                <p style="margin-top:20px;"><a href="${signupUrl}" style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">Create Free Account &amp; Accept Invite</a></p>
+                                <h2 style="color:#7c3aed;margin-top:0;">Private Event Invitation: ${safeEventTitle}</h2>
+                                <p><strong>${safeSenderName}</strong> invited you to "${safeEventTitle}" on ${safeDateLabel}.</p>
+                                ${safePersonalMessageHtml ? `<blockquote style="border-left:3px solid #7c3aed;padding-left:12px;color:#4b5563;">${safePersonalMessageHtml}</blockquote>` : ""}
+                                <p>Sign up on Frontrow with <strong>${safeEmailHtml}</strong> to unlock access and book tickets:</p>
+                                <p style="margin-top:20px;"><a href="${safeSignupUrl}" style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">Create Free Account &amp; Accept Invite</a></p>
                             </div>`,
                         }
                     )

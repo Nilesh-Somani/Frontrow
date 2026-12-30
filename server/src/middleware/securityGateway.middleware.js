@@ -12,6 +12,7 @@
  */
 
 import crypto from "crypto";
+import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { ApiError } from "../utils/ApiError.js";
 import { extractTokenFromRequest } from "../utils/cookies.js";
@@ -141,15 +142,35 @@ export const checkRateLimit = async ({
                 };
             }
 
-            const expireAt = new Date(Date.now() + windowSeconds * 1000);
-            const updated = await RateLimitModel.findOneAndUpdate(
-                { key },
-                {
-                    $inc: { hits: 1 },
-                    $setOnInsert: { expireAt },
-                },
-                { upsert: true, new: true }
-            );
+            const expireAt = new Date(now.getTime() + windowSeconds * 1000);
+            const isExpiredWindow =
+                !existing ||
+                (existing.expireAt && existing.expireAt <= now) ||
+                (existing.blockedUntil && existing.blockedUntil <= now);
+
+            let updated;
+            if (isExpiredWindow) {
+                updated = await RateLimitModel.findOneAndUpdate(
+                    { key },
+                    {
+                        $set: {
+                            hits: 1,
+                            blockedUntil: null,
+                            expireAt,
+                        },
+                    },
+                    { upsert: true, new: true }
+                );
+            } else {
+                updated = await RateLimitModel.findOneAndUpdate(
+                    { key },
+                    {
+                        $inc: { hits: 1 },
+                        $setOnInsert: { expireAt, blockedUntil: null },
+                    },
+                    { upsert: true, new: true }
+                );
+            }
 
             if (updated.hits > maxLimit) {
                 const blockDurationMs = (blockSeconds || windowSeconds) * 1000;
@@ -430,23 +451,29 @@ export const adminRateLimiter = createRateLimiter({
  * - 300 req/min for authenticated sessions
  */
 export const generalApiLimiter = (req, res, next) => {
-    const token = extractTokenFromRequest(req);
-    const isAuth = Boolean(req.user || token);
-    const limiter = isAuth
+    let verifiedUserId = req.user?._id ? String(req.user._id) : null;
+
+    if (!verifiedUserId && process.env.JWT_SECRET) {
+        const token = extractTokenFromRequest(req);
+        if (token) {
+            try {
+                const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+                if (decoded?.id) {
+                    verifiedUserId = String(decoded.id);
+                }
+            } catch {
+                // Unverified or malformed token stays in public IP bucket
+            }
+        }
+    }
+
+    const limiter = verifiedUserId
         ? createRateLimiter({
               keyPrefix: "api_auth",
               windowSeconds: 60,
               maxLimit: 300,
               blockSeconds: 60,
-              getKey: (r) => {
-                  if (r.user?._id) return `api_auth:user:${r.user._id}`;
-                  const reqToken = extractTokenFromRequest(r);
-                  if (reqToken) {
-                      const tokenHash = crypto.createHash("sha256").update(reqToken).digest("hex").slice(0, 16);
-                      return `api_auth:tok:${tokenHash}`;
-                  }
-                  return `api_auth:ip:${getClientIp(r)}`;
-              },
+              getKey: () => `api_auth:user:${verifiedUserId}`,
           })
         : createRateLimiter({
               keyPrefix: "api_pub",
@@ -462,10 +489,16 @@ export const generalApiLimiter = (req, res, next) => {
 /* ---------- PAYLOAD & INPUT RESOURCE PROTECTION ---------- */
 
 /**
- * Detects and prevents Prototype Pollution attacks across query, params, and body
+ * Detects and prevents Prototype Pollution attacks across query, params, and body.
+ * Fails closed if nesting exceeds MAX_POLLUTION_DEPTH to prevent depth-evasion bypasses.
  */
-const hasPrototypePollution = (obj, depth = 0) => {
-    if (!obj || typeof obj !== "object" || depth > 8) return false;
+const MAX_POLLUTION_DEPTH = 16;
+
+const hasPrototypePollution = (obj, depth = 0, seen = new WeakSet()) => {
+    if (!obj || typeof obj !== "object") return false;
+    if (depth > MAX_POLLUTION_DEPTH) return true;
+    if (seen.has(obj)) return false;
+    seen.add(obj);
 
     if (Object.prototype.hasOwnProperty.call(obj, "__proto__")) return true;
     if (Object.prototype.hasOwnProperty.call(obj, "constructor")) return true;
@@ -475,7 +508,8 @@ const hasPrototypePollution = (obj, depth = 0) => {
         if (key === "__proto__" || key === "constructor" || key === "prototype") {
             return true;
         }
-        if (typeof obj[key] === "object" && hasPrototypePollution(obj[key], depth + 1)) {
+        const val = obj[key];
+        if (val && typeof val === "object" && hasPrototypePollution(val, depth + 1, seen)) {
             return true;
         }
     }

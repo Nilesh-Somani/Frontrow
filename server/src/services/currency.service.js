@@ -1,8 +1,11 @@
 /**
  * Exchange Rate Provider Service
  * Clean abstraction for retrieving, caching, and serving real live exchange rates
- * with multi-provider fallback (open.er-api.com -> frankfurter.app -> baseline).
+ * with multi-provider fallback (open.er-api.com -> frankfurter.app -> baseline)
+ * and per-provider cooldown circuit breakers.
  */
+
+import { ProviderCircuitBreaker } from "../utils/circuitBreaker.js";
 
 // Baseline fallback rates relative to USD if network is offline or all remote APIs fail
 const FALLBACK_RATES_USD = {
@@ -45,7 +48,14 @@ let cachedRates = {
 };
 
 let lastFetchTimestamp = 0;
+let lastForceTimestamp = 0;
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour live cache
+const FORCE_COOLDOWN_MS = 60 * 1000; // 60s minimum interval between forced refreshes
+const currencyCircuitBreaker = new ProviderCircuitBreaker({
+    failureThreshold: 2,
+    cooldownMs: 5 * 60 * 1000,
+    rateLimitCooldownMs: 10 * 60 * 1000,
+});
 
 async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
     const controller = new AbortController();
@@ -53,7 +63,9 @@ async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
     try {
         const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) {
-            throw new Error(`Provider responded with status ${response.status}`);
+            const err = new Error(`Provider responded with status ${response.status}`);
+            err.status = response.status;
+            throw err;
         }
         return await response.json();
     } finally {
@@ -66,41 +78,57 @@ export async function refreshExchangeRates(force = false) {
     if (!force && now - lastFetchTimestamp < CACHE_TTL_MS && !cachedRates.isFallback) {
         return cachedRates;
     }
+    if (force && now - lastForceTimestamp < FORCE_COOLDOWN_MS && !cachedRates.isFallback) {
+        return cachedRates;
+    }
+    if (force) {
+        lastForceTimestamp = now;
+    }
 
     // 1. Primary live provider: ExchangeRate-API (160+ currencies, no key required)
-    try {
-        const data = await fetchJsonWithTimeout("https://open.er-api.com/v6/latest/USD");
-        if (data && data.result === "success" && data.rates) {
-            cachedRates = {
-                base: data.base_code || "USD",
-                rates: { ...FALLBACK_RATES_USD, ...data.rates, USD: 1.0 },
-                updatedAt: data.time_last_update_utc || new Date().toISOString(),
-                provider: "open.er-api.com",
-                isFallback: false,
-            };
-            lastFetchTimestamp = now;
-            return cachedRates;
+    if (!currencyCircuitBreaker.isOpen("open.er-api.com")) {
+        try {
+            const data = await fetchJsonWithTimeout("https://open.er-api.com/v6/latest/USD");
+            if (data && data.result === "success" && data.rates) {
+                currencyCircuitBreaker.recordSuccess("open.er-api.com");
+                cachedRates = {
+                    base: data.base_code || "USD",
+                    rates: { ...FALLBACK_RATES_USD, ...data.rates, USD: 1.0 },
+                    updatedAt: data.time_last_update_utc || new Date().toISOString(),
+                    provider: "open.er-api.com",
+                    isFallback: false,
+                };
+                lastFetchTimestamp = now;
+                return cachedRates;
+            }
+            currencyCircuitBreaker.recordFailure("open.er-api.com");
+        } catch (err) {
+            currencyCircuitBreaker.recordFailure("open.er-api.com", err?.status);
+            console.warn("Primary exchange rate API failed, trying secondary:", err.message);
         }
-    } catch (err) {
-        console.warn("Primary exchange rate API failed, trying secondary:", err.message);
     }
 
     // 2. Secondary live provider: Frankfurter (European Central Bank rates)
-    try {
-        const data = await fetchJsonWithTimeout("https://api.frankfurter.app/latest?from=USD");
-        if (data && data.rates) {
-            cachedRates = {
-                base: data.base || "USD",
-                rates: { ...FALLBACK_RATES_USD, ...data.rates, USD: 1.0 },
-                updatedAt: data.date ? new Date(data.date).toISOString() : new Date().toISOString(),
-                provider: "frankfurter.app",
-                isFallback: false,
-            };
-            lastFetchTimestamp = now;
-            return cachedRates;
+    if (!currencyCircuitBreaker.isOpen("frankfurter.app")) {
+        try {
+            const data = await fetchJsonWithTimeout("https://api.frankfurter.app/latest?from=USD");
+            if (data && data.rates) {
+                currencyCircuitBreaker.recordSuccess("frankfurter.app");
+                cachedRates = {
+                    base: data.base || "USD",
+                    rates: { ...FALLBACK_RATES_USD, ...data.rates, USD: 1.0 },
+                    updatedAt: data.date ? new Date(data.date).toISOString() : new Date().toISOString(),
+                    provider: "frankfurter.app",
+                    isFallback: false,
+                };
+                lastFetchTimestamp = now;
+                return cachedRates;
+            }
+            currencyCircuitBreaker.recordFailure("frankfurter.app");
+        } catch (err) {
+            currencyCircuitBreaker.recordFailure("frankfurter.app", err?.status);
+            console.warn("Secondary exchange rate API failed, using cached baseline:", err.message);
         }
-    } catch (err) {
-        console.warn("Secondary exchange rate API failed, using cached baseline:", err.message);
     }
 
     return cachedRates;

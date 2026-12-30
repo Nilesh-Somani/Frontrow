@@ -4,6 +4,7 @@ import Venue from "../models/Venue.js";
 import { geocodeLocation } from "../services/geocoding.service.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { isStrictObjectId } from "../utils/objectId.js";
 
 const ALLOWED_VENUE_FIELDS = [
     "name",
@@ -97,7 +98,7 @@ export const getMyVenues = async (req, res, next) => {
 
 export const updateVenue = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid venue ID");
         }
 
@@ -157,7 +158,7 @@ export const updateVenue = async (req, res, next) => {
 
 export const deleteVenue = async (req, res, next) => {
     try {
-        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        if (!isStrictObjectId(req.params.id)) {
             throw new ApiError(400, "Invalid venue ID");
         }
 

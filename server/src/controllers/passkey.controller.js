@@ -349,7 +349,9 @@ export const verifyPasskeyAuthentication = async (req, res, next) => {
         if (!expectedChallenge && challengeToken) {
             let decodedChallenge;
             try {
-                decodedChallenge = jwt.verify(String(challengeToken), process.env.JWT_SECRET);
+                decodedChallenge = jwt.verify(String(challengeToken), process.env.JWT_SECRET, {
+                    algorithms: ["HS256"],
+                });
             } catch {
                 throw new ApiError(401, "Passkey authentication challenge has expired or is invalid");
             }

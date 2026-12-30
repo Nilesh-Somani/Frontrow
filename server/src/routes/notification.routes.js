@@ -5,6 +5,8 @@ import {
     markAsRead,
     markAllAsRead,
     deleteNotification,
+    authenticateStream,
+    createStreamTicket,
     streamNotifications,
     webrtcSignal,
     subscribeNewsletter,
@@ -22,12 +24,15 @@ router.get("/newsletter/status", optionalAuth, getNewsletterStatus);
 router.post("/newsletter/subscribe", optionalAuth, subscribeNewsletter);
 router.post("/newsletter/unsubscribe", optionalAuth, unsubscribeNewsletter);
 
+// SSE stream authenticates via single-use ?ticket=<ticket> OR eh_auth_token cookie (rejects raw ?token=<jwt>)
+router.get("/stream", authenticateStream, requirePermission("notifications_view"), streamNotifications);
+
 // Protected in-app notification routes
 router.use(protect);
 
+router.post("/stream-ticket", createStreamTicket);
 router.get("/", requirePermission("notifications_view"), getNotifications);
 router.get("/unread-count", requirePermission("notifications_view"), getUnreadCount);
-router.get("/stream", requirePermission("notifications_view"), streamNotifications);
 router.patch("/read-all", requirePermission("notifications_manage"), markAllAsRead);
 router.patch("/:id/read", requirePermission("notifications_manage"), markAsRead);
 router.delete("/:id", requirePermission("notifications_manage"), deleteNotification);
