@@ -11,10 +11,101 @@ permissions:
 jobs:
   ping:
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 10
     steps:
       - name: Ping Frontrow API health endpoint
+        shell: bash
+        env:
+          KEEP_ALIVE_URL: ${{ vars.KEEP_ALIVE_URL || 'https://frontrow-api-rzjj.onrender.com/api/health' }}
         run: |
-          response=$(curl --fail --silent --show-error --retry 3 --retry-delay 15 --max-time 75 "https://frontrow-api-rzjj.onrender.com/api/health")
-          echo "$response"
-          printf '%s\n' "$response" | grep -Fq '"database":"connected"'
+          set -uo pipefail
+
+          url="$KEEP_ALIVE_URL"
+          max_attempts=5
+          delays=(15 30 60 90)
+
+          hdr_file="$(mktemp)"
+          body_file="$(mktemp)"
+          trap 'rm -f "$hdr_file" "$body_file"' EXIT
+
+          get_header() {
+            local key
+            key="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+            awk -v key="$key" '
+              BEGIN { FS=":" }
+              {
+                gsub(/\r/, "")
+                k = tolower($1)
+                if (k == key) {
+                  sub(/^[^:]*:[ \t]*/, "")
+                  val = $0
+                }
+              }
+              END { if (val != "") print val; else print "<none>" }
+            ' "$hdr_file"
+          }
+
+          for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+            : > "$hdr_file"
+            : > "$body_file"
+            curl_rc=0
+            status="$(curl \
+              --connect-timeout 15 \
+              --max-time 75 \
+              --silent \
+              --show-error \
+              -A "Frontrow-KeepAlive/1.0 (+https://github.com/Nilesh-Somani/Frontrow)" \
+              -H "Accept: application/json" \
+              -H "Cache-Control: no-cache" \
+              -D "$hdr_file" \
+              -o "$body_file" \
+              -w "%{http_code}" \
+              "$url")" || curl_rc=$?
+            status="${status:-000}"
+
+            if [[ "$curl_rc" -eq 0 && "$status" == "200" ]]; then
+              body="$(cat "$body_file")"
+              echo "Health response (attempt ${attempt}/${max_attempts}): $body"
+              if [[ "$body" == *'"database":"connected"'* ]]; then
+                exit 0
+              fi
+              echo "Error: Health check returned 200 but missing expected JSON field (\"database\":\"connected\")" >&2
+              echo "Body: $body" >&2
+              exit 1
+            fi
+
+            cf_ray="$(get_header "CF-RAY")"
+            retry_after="$(get_header "Retry-After")"
+            origin_server="$(get_header "x-render-origin-server")"
+            body_preview="$(head -c 500 "$body_file" | tr '\r\n' '  ')"
+
+            case "$status" in
+              429|502|503|504|000)
+                echo "Attempt ${attempt}/${max_attempts} failed (status=${status}, curl_rc=${curl_rc}, CF-RAY=${cf_ray}, Retry-After=${retry_after}, x-render-origin-server=${origin_server})"
+                echo "Truncated body: ${body_preview}"
+                if [[ "$attempt" -lt "$max_attempts" ]]; then
+                  if [[ "$retry_after" =~ ^[0-9]+$ ]]; then
+                    delay="$retry_after"
+                    (( delay < 5 )) && delay=5
+                    (( delay > 120 )) && delay=120
+                  else
+                    delay="${delays[$((attempt - 1))]}"
+                    delay=$((delay + RANDOM % 7))
+                  fi
+                  echo "Waiting ${delay}s before retry..."
+                  sleep "$delay"
+                  continue
+                fi
+                ;;
+              *)
+                echo "Attempt ${attempt}/${max_attempts} received non-retryable HTTP ${status} (curl_rc=${curl_rc})" >&2
+                ;;
+            esac
+
+            echo "Final failure: status=${status}, curl_rc=${curl_rc}" >&2
+            echo "Headers:" >&2
+            cat "$hdr_file" >&2
+            echo "Body:" >&2
+            cat "$body_file" >&2
+            exit 1
+          done
