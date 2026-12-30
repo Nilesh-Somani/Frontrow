@@ -314,10 +314,13 @@ test("2. Unconnected Google OAuth -> Email OTP challenge -> verify/resend -> dir
         assert.equal(discJson.data.oauth.googleEmail, "");
         assert.deepEqual(discJson.data.oauth.providers, []);
 
-        // D. Initiate connect mode with JWT -> callback connects Google and redirects to /connected/1
+        // D. Initiate connect mode with auth cookie -> callback connects Google and redirects to /connected/1
         const initConnectRes = await origFetch(
-            `${baseUrl}/api/auth/oauth/google/mode/connect?token=${encodeURIComponent(activeToken)}`,
-            { redirect: "manual" }
+            `${baseUrl}/api/auth/oauth/google/mode/connect`,
+            {
+                redirect: "manual",
+                headers: { Cookie: `eh_auth_token=${activeToken}` },
+            }
         );
         assert.equal(initConnectRes.status, 302);
         const googleAuthLoc = initConnectRes.headers.get("location") || "";

@@ -96,4 +96,11 @@ test("Dropdown Architecture: Contains comprehensive variants, collision detectio
     assert.ok(content.includes("SEARCH_THRESHOLD = 20"), "Must define SEARCH_THRESHOLD = 20");
     assert.ok(content.includes('searchable = "auto"'), "searchable must default to 'auto'");
     assert.ok(content.includes("isSearchable"), "Must calculate isSearchable based on threshold or caller override");
+
+    // Validation + overlay coordinator + portal markers
+    assert.ok(content.includes("FormFieldError"), "Dropdown must render FormFieldError");
+    assert.ok(content.includes('data-custom-field="dropdown"'), "Dropdown must expose data-custom-field for validateFormElement");
+    assert.ok(content.includes('data-dialog-portal="true"'), "Dropdown portal must expose data-dialog-portal='true'");
+    assert.ok(content.includes("notifyOverlayOpened"), "Dropdown must register with overlayCoordinator");
+    assert.ok(!content.includes("onMouseDown={(e) => e.stopPropagation()}"), "Dropdown portal must not trap mousedown with stopPropagation");
 });

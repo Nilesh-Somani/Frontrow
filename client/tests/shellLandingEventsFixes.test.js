@@ -36,23 +36,26 @@ test("Global Shell: index.html defines Frontrow title and inline SVG favicon to 
     );
 });
 
-test("Notifications Stream URL: normalizes VITE_API_URL with or without /api", () => {
+test("Notifications Stream URL: normalizes VITE_API_URL with or without /api using single-use ticket", () => {
     assert.equal(
-        buildNotificationsStreamUrl("http://localhost:5000", "abc token"),
-        "http://localhost:5000/api/notifications/stream?token=abc%20token"
+        buildNotificationsStreamUrl("http://localhost:5000", "abc ticket"),
+        "http://localhost:5000/api/notifications/stream?ticket=abc%20ticket"
     );
     assert.equal(
-        buildNotificationsStreamUrl("http://localhost:5000/", "tok"),
-        "http://localhost:5000/api/notifications/stream?token=tok"
+        buildNotificationsStreamUrl("http://localhost:5000/", "tkt"),
+        "http://localhost:5000/api/notifications/stream?ticket=tkt"
     );
     assert.equal(
-        buildNotificationsStreamUrl("http://localhost:5000/api", "tok"),
-        "http://localhost:5000/api/notifications/stream?token=tok"
+        buildNotificationsStreamUrl("http://localhost:5000/api", "tkt"),
+        "http://localhost:5000/api/notifications/stream?ticket=tkt"
     );
     assert.equal(
-        buildNotificationsStreamUrl("https://api.frontrow.example.com/api/", "tok"),
-        "https://api.frontrow.example.com/api/notifications/stream?token=tok"
+        buildNotificationsStreamUrl("https://api.frontrow.example.com/api/", "tkt"),
+        "https://api.frontrow.example.com/api/notifications/stream?ticket=tkt"
     );
+    const hookContent = fs.readFileSync(path.join(clientSrc, "hooks/useNotifications.js"), "utf-8");
+    assert.ok(hookContent.includes("/notifications/stream-ticket"), "useNotifications must request a single-use SSE stream ticket");
+    assert.ok(!buildNotificationsStreamUrl("http://localhost:5000", "tkt").includes("token="), "SSE stream URL must never embed ?token=");
 });
 
 test("Guest Preferences: MainLayout does not auto-open blocking modal on first visit", () => {

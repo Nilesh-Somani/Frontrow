@@ -295,10 +295,26 @@ test("1b. auditLogger & /api/admin/dashboard-overview map actions, resources, de
     assert.equal(mappedAction.actorName, "Head Admin");
 });
 
-test("2. GET /api/notifications/stream works cleanly with ?token=... SSE connection", async () => {
+test("2. POST /api/notifications/stream-ticket + GET /api/notifications/stream?ticket=... works cleanly and rejects raw ?token=JWT", async () => {
+    // Raw ?token=JWT must be rejected with 401
+    const rawTokenRes = await fetch(
+        `${baseUrl}/api/notifications/stream?token=${encodeURIComponent(attendeeToken)}`
+    );
+    assert.equal(rawTokenRes.status, 401);
+
+    // Issue single-use opaque stream ticket
+    const ticketRes = await fetch(`${baseUrl}/api/notifications/stream-ticket`, {
+        method: "POST",
+        headers: authHeaders(attendeeToken),
+    });
+    assert.equal(ticketRes.status, 200);
+    const ticketBody = await ticketRes.json();
+    const ticket = ticketBody.data?.ticket;
+    assert.ok(typeof ticket === "string" && ticket.length >= 32);
+
     const chunk = await new Promise((resolve, reject) => {
         const req = http.get(
-            `http://127.0.0.1:${port}/api/notifications/stream?token=${encodeURIComponent(attendeeToken)}`,
+            `http://127.0.0.1:${port}/api/notifications/stream?ticket=${encodeURIComponent(ticket)}`,
             (res) => {
                 assert.equal(res.statusCode, 200);
                 assert.match(res.headers["content-type"], /text\/event-stream/);
@@ -322,6 +338,12 @@ test("2. GET /api/notifications/stream works cleanly with ?token=... SSE connect
 
     assert.match(chunk, /event: connected/);
     assert.match(chunk, /"type":"connected"/);
+
+    // Reusing the same single-use ticket must fail with 401
+    const replayRes = await fetch(
+        `${baseUrl}/api/notifications/stream?ticket=${encodeURIComponent(ticket)}`
+    );
+    assert.equal(replayRes.status, 401);
 });
 
 test("3. Event rating recalculates accurately and upcoming/upcomingOnly/dateFrom filter reliably", async () => {

@@ -122,14 +122,19 @@ test("Theme System: resolution priority (Auth User > Guest Preferences > DEFAULT
     assert.equal(resolvePriorityTheme(null, "{ invalid json"), "system");
 });
 
-test("Theme Invariants: index.html contains early flash-prevention script", () => {
+test("Theme Invariants: index.html contains early flash-prevention script with sessionStorage + cookie parity", () => {
     const htmlPath = path.resolve(__dirname, "../index.html");
     const htmlContent = fs.readFileSync(htmlPath, "utf-8");
 
-    // Must check theme before render in <head>
+    // Must check theme before render in <head> using sessionStorage + eh_guest_prefs cookie (never localStorage)
     assert.ok(htmlContent.includes("data-theme"), "index.html must set data-theme before render");
+    assert.ok(htmlContent.includes("sessionStorage"), "index.html must read theme from sessionStorage");
+    assert.ok(htmlContent.includes("authUser"), "index.html must check authUser in sessionStorage");
     assert.ok(htmlContent.includes("guestPreferences"), "index.html must read guestPreferences");
+    assert.ok(htmlContent.includes("eh_guest_prefs"), "index.html must fall back to eh_guest_prefs cookie");
+    assert.ok(!htmlContent.includes("localStorage"), "index.html must NOT read purged localStorage");
     assert.ok(htmlContent.includes("classList.add('dark')"), "index.html must apply .dark class");
+    assert.ok(htmlContent.includes('meta[name="theme-color"]'), "index.html pre-paint script must sync theme-color meta tag");
 });
 
 test("Theme Invariants: index.css specifies semantic tokens and dark variant", () => {

@@ -339,6 +339,20 @@ test("routeUtils: buildAuthUrl, parseAuthUrl, and OAuth callback paths eliminate
     const parsedCb = parseOAuthCallbackUrl(cbUrl);
     assert.equal(parsedCb.provider, "google");
     assert.equal(parsedCb.code, "abc.def.ghi");
+
+    // Clean semantic recoveryToken path + legacy query fallback
+    const recoveryUrl = buildAuthUrl({ mode: "signin", recoveryToken: "tok.123.xyz" });
+    assert.equal(recoveryUrl, "/auth/signin/recovery/tok.123.xyz");
+    assert.ok(!recoveryUrl.includes("?") && !recoveryUrl.includes("="));
+
+    const parsedRecovery = parseAuthUrl(recoveryUrl);
+    assert.equal(parsedRecovery.mode, "signin");
+    assert.equal(parsedRecovery.recoveryToken, "tok.123.xyz");
+    assert.equal(parsedRecovery.hadLegacyQuery, false);
+
+    const parsedLegacyRecovery = parseAuthUrl("/auth/signin", "?recoveryToken=legacy.tok");
+    assert.equal(parsedLegacyRecovery.recoveryToken, "legacy.tok");
+    assert.equal(parsedLegacyRecovery.hadLegacyQuery, true);
 });
 
 

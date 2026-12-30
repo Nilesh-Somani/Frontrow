@@ -127,3 +127,27 @@ test("Modal: Keyboard handling and typing stability inside editable fields", () 
         "Modal close button must have data-modal-close and accessible aria-label"
     );
 });
+
+test("Modal: Stacked modal queue, defaultPrevented Escape precedence, and wheel/touchmove containment", () => {
+    const modalPath = path.resolve(__dirname, "../src/ui/Modal.jsx");
+    const content = fs.readFileSync(modalPath, "utf-8");
+
+    assert.ok(
+        content.includes("modalStack") && content.includes("isTopmostModal"),
+        "Modal must track a module-level modalStack and isolate Escape/Tab to topmost modal"
+    );
+    assert.ok(
+        content.includes("e.defaultPrevented"),
+        "Modal Escape handler must exit early when e.defaultPrevented is true"
+    );
+    assert.ok(
+        content.includes('data-modal-scroll="true"') &&
+            content.includes('data-dialog-portal="true"') &&
+            content.includes("textarea, .console-log, .table-wrap"),
+        "Modal wheel/touchmove containment must exempt modal scroll, portaled menus, and nested scrollables"
+    );
+    assert.ok(
+        content.includes("canElementScrollX") && content.includes("scrollWidth"),
+        "Modal wheel/touchmove containment must support horizontally scrollable tables"
+    );
+});
