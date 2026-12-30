@@ -21,7 +21,16 @@ import {
 import { disconnectGoogleAccount } from "../../store/auth/authSlice";
 import { API_BASE_URL } from "../../api/axios";
 import { getAuthToken } from "../../utils/storage";
-import { GoogleIcon, KeyIcon, EditIcon, DeleteIcon } from "../../components/Icon";
+import {
+    GoogleIcon,
+    KeyIcon,
+    EditIcon,
+    DeleteIcon,
+    SmartphoneIcon,
+    TabletIcon,
+    SystemThemeIcon,
+    CheckIcon,
+} from "../../components/Icon";
 
 const normalizedApiOrigin = API_BASE_URL.replace(/\/+$/, "").replace(/\/api$/i, "");
 
@@ -492,14 +501,14 @@ export default function SecuritySection({
                                                     onSubmit={(e) => handleRenamePasskeySubmit(e, pk._id)}
                                                     className="flex flex-wrap items-center gap-2"
                                                 >
-                                                    <input
-                                                        type="text"
+                                                    <Input
+                                                        size="sm"
                                                         value={editingPasskeyName}
-                                                        onChange={(e) => setEditingPasskeyName(e.target.value)}
+                                                        onChange={(val) => setEditingPasskeyName(val)}
                                                         maxLength={64}
                                                         aria-label="Passkey name"
                                                         autoFocus
-                                                        className="px-2.5 py-1 text-sm rounded-lg border border-purple-400 dark:border-purple-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                                        className="w-48 sm:w-56"
                                                     />
                                                     <button
                                                         type="submit"
@@ -670,8 +679,14 @@ export default function SecuritySection({
                                 className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50/70 dark:bg-gray-750/50 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-750 transition gap-4"
                             >
                                 <div className="flex items-start sm:items-center gap-3">
-                                    <div className="w-10 h-10 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 flex items-center justify-center text-lg text-gray-600 dark:text-gray-200 shadow-2xs shrink-0">
-                                        {s.device === "Mobile" ? "📱" : s.device === "Tablet" ? "📟" : "💻"}
+                                    <div className="w-10 h-10 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 flex items-center justify-center text-gray-600 dark:text-gray-200 shadow-2xs shrink-0">
+                                        {s.device === "Mobile" ? (
+                                            <SmartphoneIcon size={18} />
+                                        ) : s.device === "Tablet" ? (
+                                            <TabletIcon size={18} />
+                                        ) : (
+                                            <SystemThemeIcon size={18} />
+                                        )}
                                     </div>
 
                                     <div className="space-y-1">
@@ -770,7 +785,7 @@ export default function SecuritySection({
                     <Form id="two-factor-setup-form" onSubmit={handleVerify2FASetup} className="space-y-4">
                         {/* Step 1: Instructions */}
                         <div className="p-3 bg-purple-50/70 dark:bg-purple-950/40 border border-purple-100 dark:border-purple-800 rounded-xl text-xs text-purple-900 dark:text-purple-200 leading-relaxed flex items-start gap-2.5">
-                            <span className="shrink-0 text-purple-600 dark:text-purple-400 font-bold text-sm">📱</span>
+                            <SmartphoneIcon size={16} className="shrink-0 text-purple-600 dark:text-purple-400 mt-0.5" />
                             <div>
                                 <p className="font-semibold text-purple-950 dark:text-purple-100">Step 1: Scan QR Code</p>
                                 <p className="text-purple-800 dark:text-purple-300 mt-0.5">
@@ -807,10 +822,17 @@ export default function SecuritySection({
                                                 setTimeout(() => setKeyCopied(false), 2000);
                                             }
                                         }}
-                                        className="p-1 px-2 text-[11px] font-medium text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300 hover:bg-purple-100/60 dark:hover:bg-purple-900/40 rounded transition cursor-pointer shrink-0 border border-purple-200 dark:border-purple-800"
+                                        className="inline-flex items-center gap-1 p-1 px-2 text-[11px] font-medium text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300 hover:bg-purple-100/60 dark:hover:bg-purple-900/40 rounded transition cursor-pointer shrink-0 border border-purple-200 dark:border-purple-800"
                                         aria-label="Copy Secret Key"
                                     >
-                                        {keyCopied ? "✓ Copied" : "Copy"}
+                                        {keyCopied ? (
+                                            <>
+                                                <CheckIcon size={12} />
+                                                <span>Copied</span>
+                                            </>
+                                        ) : (
+                                            "Copy"
+                                        )}
                                     </button>
                                 </Tooltip>
                             </div>

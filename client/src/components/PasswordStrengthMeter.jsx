@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { evaluatePasswordStrength, MIN_PASSWORD_LENGTH } from "../utils/passwordStrength";
+import { AlertWarningIcon, CheckIcon, CloseIcon } from "./Icon";
 
 /**
  * Shared, accessible Password Strength Meter.
@@ -96,9 +97,9 @@ export default function PasswordStrengthMeter({
                     {showRequirements && (
                         <div className="flex items-center gap-1.5 text-[11px]">
                             {hasMinLength ? (
-                                <span className="text-emerald-600 dark:text-emerald-400 font-bold" aria-hidden="true">✓</span>
+                                <CheckIcon size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                             ) : (
-                                <span className="text-red-500 dark:text-red-400 font-bold" aria-hidden="true">✗</span>
+                                <CloseIcon size={13} className="text-red-500 dark:text-red-400 shrink-0" />
                             )}
                             <span className={hasMinLength ? "text-gray-600 dark:text-gray-400 font-medium" : "text-red-600 dark:text-red-400 font-medium"}>
                                 Minimum {MIN_PASSWORD_LENGTH} characters required
@@ -109,7 +110,7 @@ export default function PasswordStrengthMeter({
                     {/* Warning if any */}
                     {warning && (
                         <div className="flex items-start gap-1.5 text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/80 rounded-md p-1.5 text-[11px] leading-relaxed">
-                            <span className="shrink-0 font-bold" aria-hidden="true">⚠️</span>
+                            <AlertWarningIcon size={14} className="shrink-0 mt-0.5" />
                             <span>{warning}</span>
                         </div>
                     )}

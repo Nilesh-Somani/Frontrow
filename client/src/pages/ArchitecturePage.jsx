@@ -123,7 +123,7 @@ export default function ArchitecturePage() {
   usePageTitle("System Architecture");
 
   return (
-    <main className="flex-1 bg-gray-50 dark:bg-gray-900">
+    <div className="flex-1 bg-gray-50 dark:bg-gray-900">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-8">
         {/* Intro Header */}
         <section className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs p-6 sm:p-8 md:p-10">
@@ -239,6 +239,6 @@ export default function ArchitecturePage() {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

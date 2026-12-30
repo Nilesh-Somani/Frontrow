@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { parseSectionFromPath } from "../utils/routeUtils";
+import { getScrollBehavior } from "../utils/scroll";
 import {
   ArrowDownIcon,
   ArrowRightIcon,
@@ -113,7 +114,7 @@ export default function AboutProject() {
 
     if (shouldScrollToFaq && faqRef.current) {
       const timer = setTimeout(() => {
-        faqRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        faqRef.current?.scrollIntoView({ behavior: getScrollBehavior("smooth"), block: "start" });
       }, 60);
       return () => clearTimeout(timer);
     }
@@ -121,7 +122,7 @@ export default function AboutProject() {
   }, [location.pathname, location.hash]);
 
   return (
-    <main className="flex-1 bg-gray-50 dark:bg-gray-900">
+    <div className="flex-1 bg-gray-50 dark:bg-gray-900">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
         {/* Hero & Overview Card */}
         <section className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs p-6 sm:p-8 md:p-12">
@@ -284,6 +285,6 @@ export default function AboutProject() {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

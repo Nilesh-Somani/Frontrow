@@ -5,6 +5,8 @@
  * with deterministic, accessible, human-readable validation messages and custom UI notifications.
  */
 
+import { getScrollBehavior } from "./scroll.js";
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_REGEX = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
 
@@ -177,7 +179,7 @@ export function validateFormElement(formElement) {
                 wrapper?.querySelector(
                     'button:not([disabled]), input:not([type="hidden"]):not(.sr-only):not([disabled]), textarea:not([disabled])'
                 ) || firstInvalidControl;
-            focusTarget?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+            focusTarget?.scrollIntoView?.({ behavior: getScrollBehavior("smooth"), block: "center" });
             focusTarget?.focus?.({ preventScroll: true });
         } catch {
             // Ignore focus fallback errors in non-DOM test environments

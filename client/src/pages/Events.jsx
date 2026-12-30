@@ -306,7 +306,7 @@ export default function Events() {
     ];
 
     return (
-        <main className="flex-1 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 pb-16 transition-colors">
+        <div className="flex-1 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 pb-16 transition-colors">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 {/* Header */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
@@ -725,6 +725,6 @@ export default function Events() {
                     </div>
                 )}
             </div>
-        </main>
+        </div>
     );
 }

@@ -22,7 +22,7 @@ const Select = forwardRef(function Select(
         name,
         icon = null,
         variant = "form",
-        searchable = false,
+        searchable = "auto",
         ...rest
     },
     ref
@@ -44,7 +44,7 @@ const Select = forwardRef(function Select(
             name={name}
             icon={icon}
             variant={variant}
-            searchable={searchable || options.length > 15}
+            searchable={searchable}
             width="w-full"
             {...rest}
         />

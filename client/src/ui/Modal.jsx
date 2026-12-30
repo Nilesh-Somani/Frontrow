@@ -1,11 +1,144 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import Tooltip from "./Tooltip";
 
-// Shared body scroll lock manager to support stacked modals cleanly
+// Shared stacked modal registry and scroll containment manager
+const modalStack = [];
 let openModalsCount = 0;
 let originalOverflow = "";
 let originalPaddingRight = "";
+let lastTouchY = 0;
+let lastTouchX = 0;
+
+function pushModal(id) {
+    if (!id) return modalStack.length;
+    if (!modalStack.includes(id)) {
+        modalStack.push(id);
+    }
+    return modalStack.indexOf(id);
+}
+
+function removeModal(id) {
+    const idx = modalStack.indexOf(id);
+    if (idx !== -1) {
+        modalStack.splice(idx, 1);
+    }
+}
+
+function isTopmostModal(id) {
+    return modalStack.length > 0 && modalStack[modalStack.length - 1] === id;
+}
+
+function canElementScrollY(el, deltaY) {
+    if (!el || deltaY === 0) return false;
+    if (el.scrollHeight <= el.clientHeight + 1) return false;
+    if (deltaY < 0) return el.scrollTop > 0;
+    return el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+}
+
+function canElementScrollX(el, deltaX) {
+    if (!el || deltaX === 0) return false;
+    if (el.scrollWidth <= el.clientWidth + 1) return false;
+    if (deltaX < 0) return el.scrollLeft > 0;
+    return el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+}
+
+function isScrollableOverflow(val) {
+    return val === "auto" || val === "scroll" || val === "overlay";
+}
+
+/**
+ * Determines whether a wheel/touch scroll gesture at `target` should be permitted
+ * without leaking to background page scroll.
+ */
+function shouldAllowModalScroll(target, deltaY, deltaX = 0) {
+    if (typeof Element === "undefined" || !(target instanceof Element)) {
+        return false;
+    }
+
+    // Exempt portaled overlays (dropdowns, datepickers, multiselects, etc.)
+    const portalRoot = target.closest('[data-dialog-portal="true"]');
+    if (portalRoot) {
+        let cur = target;
+        while (cur && cur !== portalRoot.parentElement) {
+            if (Math.abs(deltaX) > Math.abs(deltaY) && canElementScrollX(cur, deltaX)) {
+                return true;
+            }
+            if (deltaY !== 0 && canElementScrollY(cur, deltaY)) {
+                return true;
+            }
+            if (cur === portalRoot) break;
+            cur = cur.parentElement;
+        }
+        return true;
+    }
+
+    const modalScrollRoot = target.closest('[data-modal-scroll="true"]');
+    if (!modalScrollRoot) {
+        return false;
+    }
+
+    // Walk up from target to modalScrollRoot checking nested scrollables
+    // (textarea, .console-log, .table-wrap, or any computed scrollable container)
+    let cursor = target;
+    while (cursor) {
+        const isExplicitNested = cursor.matches("textarea, .console-log, .table-wrap");
+        const isScrollContainer = cursor === modalScrollRoot || isExplicitNested;
+        let overflowY = "";
+        let overflowX = "";
+
+        if (!isScrollContainer && typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+            const style = window.getComputedStyle(cursor);
+            overflowY = style.overflowY;
+            overflowX = style.overflowX;
+        }
+
+        if (
+            isScrollContainer ||
+            isScrollableOverflow(overflowY) ||
+            isScrollableOverflow(overflowX)
+        ) {
+            if (Math.abs(deltaX) > 0 && canElementScrollX(cursor, deltaX)) {
+                return true;
+            }
+            if (Math.abs(deltaY) > 0 && canElementScrollY(cursor, deltaY)) {
+                return true;
+            }
+        }
+
+        if (cursor === modalScrollRoot) break;
+        cursor = cursor.parentElement;
+    }
+
+    return false;
+}
+
+function handleTouchStartContainment(e) {
+    if (e.touches && e.touches.length === 1) {
+        lastTouchY = e.touches[0].clientY;
+        lastTouchX = e.touches[0].clientX;
+    }
+}
+
+function handleWheelContainment(e) {
+    if (e.ctrlKey) return;
+    if (!shouldAllowModalScroll(e.target, e.deltaY, e.deltaX)) {
+        e.preventDefault();
+    }
+}
+
+function handleTouchMoveContainment(e) {
+    if (!e.touches || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const deltaY = lastTouchY - touch.clientY;
+    const deltaX = lastTouchX - touch.clientX;
+    lastTouchY = touch.clientY;
+    lastTouchX = touch.clientX;
+
+    if (!shouldAllowModalScroll(e.target, deltaY, deltaX)) {
+        e.preventDefault();
+    }
+}
 
 function lockScroll() {
     if (typeof document === "undefined") return;
@@ -17,6 +150,9 @@ function lockScroll() {
             document.body.style.paddingRight = `${scrollbarWidth}px`;
         }
         document.body.style.overflow = "hidden";
+        document.addEventListener("wheel", handleWheelContainment, { passive: false });
+        document.addEventListener("touchstart", handleTouchStartContainment, { passive: true });
+        document.addEventListener("touchmove", handleTouchMoveContainment, { passive: false });
     }
     openModalsCount++;
 }
@@ -27,6 +163,9 @@ function unlockScroll() {
     if (openModalsCount === 0) {
         document.body.style.overflow = originalOverflow;
         document.body.style.paddingRight = originalPaddingRight;
+        document.removeEventListener("wheel", handleWheelContainment);
+        document.removeEventListener("touchstart", handleTouchStartContainment);
+        document.removeEventListener("touchmove", handleTouchMoveContainment);
     }
 }
 
@@ -37,8 +176,8 @@ function unlockScroll() {
  * 1. Viewport-bounded: never exceeds screen bounds (100dvh aware).
  * 2. Centered: remains centered within current visible viewport.
  * 3. 3-zone layout: Sticky header, scrollable body (internal overflow), sticky footer.
- * 4. Background scroll lock with clean restoration.
- * 5. Keyboard accessibility: Escape key to close, Tab focus trapping, activeElement restoration.
+ * 4. Stacked modal queue (`modalStack`) with background scroll & wheel/touchmove containment.
+ * 5. Keyboard accessibility: Escape key (topmost only, honoring defaultPrevented) & Tab trap.
  * 6. Mobile-ready: Safe padding, touch-scrollable, responsive widths.
  */
 export default function Modal({
@@ -63,6 +202,8 @@ export default function Modal({
     ariaLabelledBy = "modal-title",
     ariaDescribedBy,
 }) {
+    const modalId = useId();
+    const overlayRef = useRef(null);
     const modalRef = useRef(null);
     const triggerElementRef = useRef(null);
     const hasAutoFocusedRef = useRef(false);
@@ -83,17 +224,33 @@ export default function Modal({
         closeOnEscapeRef.current = closeOnEscape;
     }, [closeOnEscape]);
 
+    // Register modal in module-level stack so Escape/Tab/z-index isolate to topmost modal
+    useEffect(() => {
+        if (!isOpen) return;
+        const idx = pushModal(modalId);
+        if (overlayRef.current) {
+            overlayRef.current.style.zIndex = String(110 + Math.max(0, idx) * 2);
+        }
+        return () => {
+            removeModal(modalId);
+        };
+    }, [isOpen, modalId]);
+
     // Save trigger element to restore focus when modal closes
     useEffect(() => {
         if (isOpen) {
             triggerElementRef.current = document.activeElement;
-        } else if (triggerElementRef.current && typeof triggerElementRef.current.focus === "function") {
+        } else if (
+            triggerElementRef.current &&
+            triggerElementRef.current.isConnected !== false &&
+            typeof triggerElementRef.current.focus === "function"
+        ) {
             triggerElementRef.current.focus();
             triggerElementRef.current = null;
         }
     }, [isOpen]);
 
-    // Handle body scroll locking
+    // Handle body scroll locking and wheel/touchmove containment
     useEffect(() => {
         if (!isOpen) return;
 
@@ -119,10 +276,9 @@ export default function Modal({
         hasAutoFocusedRef.current = true;
 
         const focusTimer = setTimeout(() => {
-            if (!modalRef.current) return;
+            if (!modalRef.current || !isTopmostModal(modalId)) return;
 
             // Never steal focus if an element inside the modal is ALREADY focused
-            // (e.g. user clicked an input or input mounted with autoFocus)
             if (
                 document.activeElement &&
                 modalRef.current.contains(document.activeElement) &&
@@ -140,7 +296,7 @@ export default function Modal({
 
             // Priority 2: Form controls / inputs in modal content/body
             const contentInput = modalRef.current.querySelector(
-                "input:not([disabled]):not([type='hidden']), textarea:not([disabled]), select:not([disabled])"
+                "input:not([disabled]):not([type='hidden']):not(.sr-only), textarea:not([disabled]), select:not([disabled])"
             );
             if (contentInput && typeof contentInput.focus === "function") {
                 contentInput.focus();
@@ -165,7 +321,7 @@ export default function Modal({
 
             // Priority 5: Any focusable element, preferring NON-close buttons
             const focusables = modalRef.current.querySelectorAll(
-                'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                'button:not([disabled]), [href], input:not([disabled]):not(.sr-only), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
             );
             const nonClose = Array.from(focusables).find(
                 (el) => !el.matches("[data-modal-close='true'], [aria-label*='Close' i]")
@@ -175,7 +331,6 @@ export default function Modal({
                 return;
             }
 
-            // Fallback: If only Close button or no other element exists, focus the first focusable
             if (focusables[0] && typeof focusables[0].focus === "function") {
                 focusables[0].focus();
             }
@@ -184,14 +339,15 @@ export default function Modal({
         return () => {
             clearTimeout(focusTimer);
         };
-    }, [isOpen]);
+    }, [isOpen, modalId]);
 
-    // Handle Escape key and Tab focus trap
+    // Handle Escape key and Tab focus trap strictly for the topmost modal
     useEffect(() => {
         if (!isOpen) return;
 
         const handleKeyDown = (e) => {
-            // Check if the event originated from an editable field
+            if (!isTopmostModal(modalId)) return;
+
             const target = e.target;
             const isEditable = Boolean(
                 target && (
@@ -208,7 +364,7 @@ export default function Modal({
             // 1. Escape key handling
             if (e.key === "Escape") {
                 if (!closeOnEscapeRef.current || loadingRef.current) return;
-                // If a child component (e.g. dropdown within modal) already handled Escape, respect it
+                // Respect inner dropdowns/pickers/tooltips that already handled Escape
                 if (e.defaultPrevented) return;
 
                 e.preventDefault();
@@ -216,10 +372,10 @@ export default function Modal({
                 return;
             }
 
-            // 2. Focus trap inside modal: ONLY intercept Tab and Shift+Tab
+            // 2. Focus trap inside topmost modal: ONLY intercept Tab and Shift+Tab
             if (e.key === "Tab" && modalRef.current) {
                 const focusable = modalRef.current.querySelectorAll(
-                    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                    'button:not([disabled]), [href], input:not([disabled]):not(.sr-only), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
                 );
 
                 if (focusable.length === 0) {
@@ -231,12 +387,12 @@ export default function Modal({
                 const last = focusable[focusable.length - 1];
 
                 if (e.shiftKey) {
-                    if (document.activeElement === first) {
+                    if (document.activeElement === first || !modalRef.current.contains(document.activeElement)) {
                         e.preventDefault();
                         last.focus();
                     }
                 } else {
-                    if (document.activeElement === last) {
+                    if (document.activeElement === last || !modalRef.current.contains(document.activeElement)) {
                         e.preventDefault();
                         first.focus();
                     }
@@ -244,9 +400,6 @@ export default function Modal({
                 return;
             }
 
-            // 3. Normal typing protection:
-            // Under NO circumstance should normal character keys (letters, numbers, symbols, spaces, backspace)
-            // be intercepted, interpreted as shortcuts, or cause focus to shift to the Close button or other popup controls.
             if (isEditable) {
                 return;
             }
@@ -257,7 +410,7 @@ export default function Modal({
         return () => {
             window.removeEventListener("keydown", handleKeyDown);
         };
-    }, [isOpen]);
+    }, [isOpen, modalId]);
 
     if (!isOpen || typeof document === "undefined") return null;
 
@@ -269,17 +422,19 @@ export default function Modal({
 
     const modalMarkup = (
         <div
-            className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-black/60 backdrop-blur-xs overflow-y-auto overscroll-contain transition-opacity duration-200 ${overlayClassName}`}
+            ref={overlayRef}
+            style={{ zIndex: 110 }}
+            className={`fixed inset-0 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-black/60 backdrop-blur-xs overflow-y-auto overscroll-contain transition-opacity duration-200 ${overlayClassName}`}
             onClick={handleOverlayClick}
             role="dialog"
             aria-modal="true"
             aria-labelledby={title ? ariaLabelledBy : undefined}
             aria-describedby={ariaDescribedBy}
+            data-modal-id={modalId}
         >
             <div
                 ref={modalRef}
                 className={`relative w-full ${maxWidth} max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] md:max-h-[calc(100dvh-3rem)] bg-white dark:bg-gray-850 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-750 flex flex-col my-auto overflow-hidden transition-all transform scale-100 text-gray-900 dark:text-gray-100 ${className}`}
-                onClick={(e) => e.stopPropagation()}
             >
                 {/* 1. Header: Fixed/Sticky at top of modal */}
                 {customHeader ? (
@@ -317,7 +472,11 @@ export default function Modal({
                 ) : null}
 
                 {/* 2. Body: Scrollable internal content area */}
-                <div data-modal-body="true" className={`flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 overscroll-contain text-gray-700 dark:text-gray-200 ${bodyClassName}`}>
+                <div
+                    data-modal-body="true"
+                    data-modal-scroll="true"
+                    className={`flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 overscroll-contain text-gray-700 dark:text-gray-200 ${bodyClassName}`}
+                >
                     {children}
                 </div>
 

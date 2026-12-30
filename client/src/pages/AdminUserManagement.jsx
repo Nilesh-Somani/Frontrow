@@ -417,7 +417,7 @@ export default function AdminUserManagement() {
 
     return (
         <AdminShell>
-            <main className="pb-16 bg-gray-50 dark:bg-gray-900 flex-1 py-6 lg:py-8 min-w-0">
+            <div className="pb-16 bg-gray-50 dark:bg-gray-900 flex-1 py-6 lg:py-8 min-w-0">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -799,7 +799,12 @@ export default function AdminUserManagement() {
                                                             {isSuspended ? "Suspended" : "Active"}
                                                         </span>
                                                         {isSuspended && u.security?.suspensionReason && (
-                                                            <p className="text-[11px] text-gray-500 dark:text-gray-400 max-w-[180px] truncate" title={u.security.suspensionReason}>
+                                                            <p
+                                                                className="text-[11px] text-gray-500 dark:text-gray-400 max-w-[180px] truncate"
+                                                                data-tooltip={u.security.suspensionReason}
+                                                                data-tooltip-variant="admin"
+                                                                aria-label={u.security.suspensionReason}
+                                                            >
                                                                 {u.security.suspensionReason}
                                                             </p>
                                                         )}
@@ -1293,7 +1298,7 @@ export default function AdminUserManagement() {
                     </div>
                 )}
             </Modal>
-        </main>
+        </div>
         </AdminShell>
     );
 }

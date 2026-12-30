@@ -19,9 +19,10 @@ import { formatEventSchedule } from "../utils/timezone";
 import { usePreferences } from "../hooks/usePreferences";
 import { buildUserProfileUrl, buildEventDetailUrl } from "../utils/routeUtils";
 import { usePageTitle } from "../hooks/usePageTitle";
-import { Button, DatePicker, Form, Input, Modal, Textarea, Tooltip } from "../ui";
+import { Button, DatePicker, FileUpload, Form, Input, Modal, Textarea, Tooltip } from "../ui";
 import { hasPermission } from "../utils/permissions";
 import { resolveMediaUrl } from "../utils/mediaUrl";
+import { getScrollBehavior } from "../utils/scroll";
 
 export default function EventDetail() {
     const { user } = useSelector((state) => state.auth);
@@ -50,6 +51,8 @@ export default function EventDetail() {
     const isSaved = Boolean(event?._id && (savedEventIds.includes(String(event._id)) || (user?.savedEvents || []).some((id) => String(id?._id || id) === String(event._id))));
     const [translationState, setTranslationState] = useState(null);
     const [translating, setTranslating] = useState(false);
+    const [expandedDescriptionEventId, setExpandedDescriptionEventId] = useState(null);
+    const isDescriptionExpanded = Boolean(event?._id && expandedDescriptionEventId === event._id);
 
     useEffect(() => {
         if (user?._id && !user?.isScannerAccount) {
@@ -233,12 +236,12 @@ export default function EventDetail() {
     const openReviewsAndScroll = () => {
         setActiveTab("reviews");
         setTimeout(() => {
-            reviewsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            reviewsSectionRef.current?.scrollIntoView({ behavior: getScrollBehavior("smooth"), block: "start" });
         }, 60);
     };
 
     const scrollToMobileBooking = () => {
-        mobileBookingRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        mobileBookingRef.current?.scrollIntoView({ behavior: getScrollBehavior("smooth"), block: "center" });
     };
 
     // Waitlist State (for sold-out tickets when event.allowWaitList is enabled)
@@ -341,9 +344,13 @@ export default function EventDetail() {
         };
     }, [event?._id, user?._id]);
 
-    const handleReviewImageChange = async (e) => {
-        const files = Array.from(e.target.files || []);
-        e.target.value = "";
+    const handleReviewImageChange = async (filesOrEvent) => {
+        const files = Array.isArray(filesOrEvent)
+            ? filesOrEvent
+            : Array.from(filesOrEvent?.target?.files || []);
+        if (filesOrEvent?.target) {
+            filesOrEvent.target.value = "";
+        }
         if (files.length === 0) return;
         const remainingSlots = Math.max(0, 4 - reviewImages.length);
         if (remainingSlots === 0) {
@@ -957,26 +964,46 @@ export default function EventDetail() {
                         </div>
 
                         {/* TAB CONTENT */}
-                        {activeTab === "about" && (
-                            <>
-                                {(translatedContent?.description || event.description)?.split("\n")
-                                    .filter(Boolean)
-                                    .map((p, i) => (
-                                        <p key={i} className="text-gray-600 dark:text-gray-300 mb-4 wrap-break-word">{p}</p>
-                                    ))}
-                                <h3 className="text-xl font-semibold mt-6 mb-4 text-gray-900 dark:text-gray-100">Highlights</h3>
-                                <ul className="space-y-3">
-                                    {event.highlights?.map((h, i) => (
-                                        <li key={i} className="flex items-center text-gray-700 dark:text-gray-300">
-                                            <SuccessIcon className="text-green-500 mr-3 shrink-0" />
-                                            <span className="break-all">
-                                                {h}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </>
-                        )}
+                        {activeTab === "about" && (() => {
+                            const fullDescription = String(translatedContent?.description || event.description || "").trim();
+                            const descriptionParagraphs = fullDescription.split("\n").filter(Boolean);
+                            const isLongDescription = fullDescription.length > 260 || descriptionParagraphs.length > 2;
+
+                            return (
+                                <>
+                                    <div className={isLongDescription && !isDescriptionExpanded ? "line-clamp-4 overflow-hidden" : ""}>
+                                        {descriptionParagraphs.map((p, i) => (
+                                            <p key={i} className="text-gray-600 dark:text-gray-300 mb-4 wrap-break-word">{p}</p>
+                                        ))}
+                                    </div>
+                                    {isLongDescription && (
+                                        <button
+                                            type="button"
+                                            aria-expanded={isDescriptionExpanded}
+                                            onClick={() =>
+                                                setExpandedDescriptionEventId((prev) =>
+                                                    prev === event?._id ? null : event?._id || null
+                                                )
+                                            }
+                                            className="text-sm font-semibold text-purple-600 dark:text-purple-400 hover:underline mb-4 inline-flex items-center gap-1 cursor-pointer"
+                                        >
+                                            {isDescriptionExpanded ? "Show less" : "Show more"}
+                                        </button>
+                                    )}
+                                    <h3 className="text-xl font-semibold mt-6 mb-4 text-gray-900 dark:text-gray-100">Highlights</h3>
+                                    <ul className="space-y-3">
+                                        {event.highlights?.map((h, i) => (
+                                            <li key={i} className="flex items-center text-gray-700 dark:text-gray-300">
+                                                <SuccessIcon className="text-green-500 mr-3 shrink-0" />
+                                                <span className="break-all">
+                                                    {h}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </>
+                            );
+                        })()}
 
                         {activeTab === "gallery" && (
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -1002,30 +1029,21 @@ export default function EventDetail() {
                             </div>
                         )}
 
-                        {viewerImage && (
-                            <div
-                                role="dialog"
-                                aria-modal="true"
-                                aria-label={viewerImage.alt || "Image preview"}
-                                className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
-                                onClick={() => setViewerImage(null)}
-                            >
-                                <button
-                                    type="button"
-                                    aria-label="Close image preview"
-                                    onClick={() => setViewerImage(null)}
-                                    className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/70 text-white hover:bg-black/90 flex items-center justify-center text-lg font-bold cursor-pointer focus:outline-none focus:ring-2 focus:ring-white"
-                                >
-                                    ✕
-                                </button>
+                        <Modal
+                            isOpen={Boolean(viewerImage)}
+                            onClose={() => setViewerImage(null)}
+                            title={viewerImage?.alt || "Image preview"}
+                            maxWidth="max-w-4xl"
+                            bodyClassName="flex items-center justify-center p-3 sm:p-4 bg-black/90"
+                        >
+                            {viewerImage && (
                                 <img
                                     src={viewerImage.url}
                                     alt={viewerImage.alt || "Event image preview"}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="max-h-[90vh] max-w-[90vw] rounded-lg shadow-2xl"
+                                    className="max-h-[calc(100dvh-10rem)] max-w-full w-auto rounded-lg object-contain mx-auto"
                                 />
-                            </div>
-                        )}
+                            )}
+                        </Modal>
 
                         {activeTab === "schedule" && (
                             <div className="space-y-4">
@@ -1231,27 +1249,19 @@ export default function EventDetail() {
 
                                             {/* Review Photo Uploader */}
                                             <div>
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                                                        Attach Event Photos (Optional, up to 4)
-                                                    </span>
-                                                    <label
-                                                        htmlFor="review-photo-upload"
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer"
-                                                    >
-                                                        <ImageIcon size={14} />
-                                                        <span>{reviewUploading ? "Uploading..." : "Add Photos"}</span>
-                                                        <input
-                                                            id="review-photo-upload"
-                                                            type="file"
-                                                            accept="image/*"
-                                                            multiple
-                                                            disabled={reviewUploading || reviewImages.length >= 4}
-                                                            onChange={handleReviewImageChange}
-                                                            className="hidden"
-                                                        />
-                                                    </label>
-                                                </div>
+                                                <FileUpload
+                                                    id="review-photo-upload"
+                                                    label="Attach Event Photos (Optional, up to 4)"
+                                                    accept="image/*"
+                                                    multiple
+                                                    maxFiles={4}
+                                                    showPreviews={false}
+                                                    icon={ImageIcon}
+                                                    disabled={reviewUploading || reviewImages.length >= 4}
+                                                    buttonLabel={reviewUploading ? "Uploading..." : "Add Photos"}
+                                                    placeholder="Select up to 4 event photos"
+                                                    onChange={(files) => handleReviewImageChange(files)}
+                                                />
 
                                                 {reviewImages.length > 0 && (
                                                     <div className="flex flex-wrap gap-2 mt-2">

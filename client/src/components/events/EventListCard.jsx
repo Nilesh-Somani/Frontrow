@@ -8,6 +8,7 @@ import {
     BookmarkIcon,
     BookmarkFillIcon,
     ArrowRightIcon,
+    FlameIcon,
 } from "../Icon";
 import { buildEventUrl, buildEventDetailUrl } from "../../utils/routeUtils";
 import { formatMoney } from "../../utils/currency";
@@ -129,8 +130,9 @@ export default function EventListCard({ event }) {
                 )}
 
                 {event.bookingsCount > 0 && (
-                    <div className="absolute bottom-3 left-3 bg-black/75 text-white text-xs px-2.5 py-1 rounded-full pointer-events-none">
-                        🔥 {event.bookingsCount} {event.bookingsCount === 1 ? "booking" : "bookings"}
+                    <div className="absolute bottom-3 left-3 bg-black/75 text-white text-xs px-2.5 py-1 rounded-full pointer-events-none inline-flex items-center gap-1">
+                        <FlameIcon size={13} className="text-amber-400 shrink-0" />
+                        <span>{event.bookingsCount} {event.bookingsCount === 1 ? "booking" : "bookings"}</span>
                     </div>
                 )}
             </div>

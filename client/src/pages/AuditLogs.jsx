@@ -14,7 +14,7 @@ import {
     buildAuditLogsUrl,
     parseAuditLogsUrl,
 } from "../utils/routeUtils";
-import { Dropdown, Modal, SearchInput, DatePicker, Input, Toast } from "../ui";
+import { Dropdown, Modal, SearchInput, DatePicker, Input, Toast, Tooltip } from "../ui";
 import Pagination from "../components/Pagination";
 import {
     BookmarkIcon,
@@ -25,6 +25,7 @@ import {
 import { usePageTitle } from "../hooks/usePageTitle";
 import { hasPermission } from "../utils/permissions";
 import { usePreferences } from "../hooks/usePreferences";
+import { getScrollBehavior } from "../utils/scroll";
 import AdminShell from "../layouts/AdminShell";
 
 const PAGE_LIMIT_OPTIONS = [10, 20, 30, 50];
@@ -297,7 +298,7 @@ export default function AuditLogs() {
         if (newPage < 1 || newPage > totalPages) return;
         setCurrentPage(newPage);
         updateSemanticUrl({ page: newPage });
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: getScrollBehavior("smooth") });
     };
 
     const handleOpenDetail = (record) => {
@@ -417,7 +418,7 @@ export default function AuditLogs() {
 
     return (
         <AdminShell>
-            <main className="pb-16 bg-gray-50 dark:bg-gray-900 flex-1 py-6 lg:py-8 min-w-0">
+            <div className="pb-16 bg-gray-50 dark:bg-gray-900 flex-1 py-6 lg:py-8 min-w-0">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-gray-200 dark:border-gray-700">
@@ -686,20 +687,26 @@ export default function AuditLogs() {
                                                 <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                                     <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                                                         {canManageAuditLogs && (
-                                                            <button
-                                                                type="button"
-                                                                disabled={Boolean(markingIds?.[log._id])}
-                                                                onClick={(e) => handleToggleMark(log, e)}
-                                                                title={log.isMarked ? "Unmark (allow cleanup)" : "Preserve from cleanup"}
-                                                                className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md transition font-medium cursor-pointer border disabled:opacity-50 ${
-                                                                    log.isMarked
-                                                                        ? "bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50"
-                                                                        : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-700"
-                                                                }`}
+                                                            <Tooltip
+                                                                content={log.isMarked ? "Unmark (allow cleanup)" : "Preserve from cleanup"}
+                                                                variant="admin"
+                                                                placement="top"
                                                             >
-                                                                {log.isMarked ? <BookmarkFillIcon size={12} /> : <BookmarkIcon size={12} />}
-                                                                {log.isMarked ? "Marked" : "Preserve"}
-                                                            </button>
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={Boolean(markingIds?.[log._id])}
+                                                                    onClick={(e) => handleToggleMark(log, e)}
+                                                                    aria-label={log.isMarked ? "Unmark (allow cleanup)" : "Preserve from cleanup"}
+                                                                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md transition font-medium cursor-pointer border disabled:opacity-50 ${
+                                                                        log.isMarked
+                                                                            ? "bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50"
+                                                                            : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-700"
+                                                                    }`}
+                                                                >
+                                                                    {log.isMarked ? <BookmarkFillIcon size={12} /> : <BookmarkIcon size={12} />}
+                                                                    {log.isMarked ? "Marked" : "Preserve"}
+                                                                </button>
+                                                            </Tooltip>
                                                         )}
                                                         {canViewDetails && (
                                                             <button
@@ -994,7 +1001,7 @@ export default function AuditLogs() {
                     onClose={() => setToast(null)}
                 />
             </div>
-        </main>
+        </div>
         </AdminShell>
     );
 }

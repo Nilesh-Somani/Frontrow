@@ -174,7 +174,9 @@ const BasicInfoTab = ({
                             <input
                                 type="file"
                                 accept="image/*"
-                                className="hidden"
+                                tabIndex={-1}
+                                aria-hidden="true"
+                                className="sr-only pointer-events-none"
                                 ref={cardInputRef}
                                 onChange={(e) => {
                                     const file = e.target.files[0];
@@ -215,7 +217,7 @@ const BasicInfoTab = ({
                         />
                     ) : (
                         <>
-                            <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => {
+                            <input ref={coverInputRef} type="file" accept="image/*" tabIndex={-1} aria-hidden="true" className="sr-only pointer-events-none" onChange={(e) => {
                                 const file = e.target.files[0];
                                 if (!file) return;
                                 handleSingleImage(file, setCoverImage, setCoverPreview, setCoverUploading, "coverImage");

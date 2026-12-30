@@ -23,7 +23,7 @@ export default function Toast({ message, type = "success", onClose }) {
         <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-5 right-4 sm:right-5 z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm w-full"
+            className="fixed bottom-5 right-4 sm:right-5 z-[210] max-w-[calc(100vw-2rem)] sm:max-w-sm w-full"
         >
             <div className={`border rounded-xl px-4 py-3 shadow-lg ${styles[type] || styles.info}`}>
                 <p className="text-sm font-medium">{message}</p>

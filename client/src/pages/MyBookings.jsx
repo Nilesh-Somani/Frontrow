@@ -308,7 +308,7 @@ export default function MyBookings() {
     }, [categories, bookings]);
 
     return (
-        <main className="py-8 pb-16 flex-1 bg-gray-50 dark:bg-gray-900 transition-colors">
+        <div className="py-8 pb-16 flex-1 bg-gray-50 dark:bg-gray-900 transition-colors">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
                 {/* Header */}
                 <div className="flex flex-col gap-4 mb-8">
@@ -717,6 +717,6 @@ export default function MyBookings() {
                     />
                 )}
             </div>
-        </main>
+        </div>
     );
 }

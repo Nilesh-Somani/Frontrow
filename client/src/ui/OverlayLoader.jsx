@@ -21,7 +21,7 @@ export default function OverlayLoader({
             aria-live="polite"
             aria-busy="true"
             data-testid="global-overlay-loader"
-            className={`fixed inset-0 z-[9999] flex items-center justify-center bg-gray-950/45 ${
+            className={`fixed inset-0 z-[220] flex items-center justify-center bg-gray-950/45 ${
                 blur ? "backdrop-blur-xs" : ""
             } select-none ${className}`}
         >

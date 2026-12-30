@@ -195,6 +195,16 @@ body {
 /* ==========================================================================
    THEMED SCROLLBARS
    ========================================================================== */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+.dark,
+.dark *,
+[data-theme="dark"],
+[data-theme="dark"] * {
+  scrollbar-color: #475569 transparent;
+}
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -272,4 +282,32 @@ input[type="search"]::-webkit-search-results-button,
 input[type="search"]::-webkit-search-results-decoration {
   -webkit-appearance: none;
   appearance: none;
+}
+
+/* ==========================================================================
+   REDUCED MOTION ACCESSIBILITY
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [class*="hover:scale"]:hover,
+  [class*="hover:-translate"]:hover,
+  [class*="hover:translate"]:hover,
+  .group:hover [class*="group-hover:scale"],
+  .group:hover [class*="group-hover:translate"] {
+    transform: none !important;
+  }
 }

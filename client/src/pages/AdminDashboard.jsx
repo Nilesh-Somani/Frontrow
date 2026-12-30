@@ -212,7 +212,7 @@ export default function AdminDashboard() {
             counts={sidebarCounts}
             onOpenCategories={canManageCategories ? () => setCategoriesModalOpen(true) : null}
         >
-            <main className="py-6 lg:py-8 flex-1 min-w-0">
+            <div className="py-6 lg:py-8 flex-1 min-w-0">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                     {/* ================= HEADER ================= */}
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -712,7 +712,7 @@ export default function AdminDashboard() {
                         </div>
                     </div>
                 </div>
-            </main>
+            </div>
 
             <AdminCategoriesModal
                 isOpen={categoriesModalOpen}

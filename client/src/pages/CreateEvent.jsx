@@ -14,6 +14,7 @@ import ReviewTab from "../components/events/ReviewTab";
 import { Modal } from "../ui";
 import { usePreferences } from "../hooks/usePreferences";
 import { usePageTitle } from "../hooks/usePageTitle";
+import { getScrollBehavior } from "../utils/scroll";
 import axios from "../api/axios";
 
 export default function CreateEvent() {
@@ -349,7 +350,7 @@ export default function CreateEvent() {
         if (Object.keys(e).length > 0) {
             const firstKey = Object.keys(e)[0];
             fieldRefs.current[firstKey]?.scrollIntoView({
-                behavior: "smooth",
+                behavior: getScrollBehavior("smooth"),
                 block: "center",
             });
             return;
@@ -714,7 +715,7 @@ export default function CreateEvent() {
 
     return (
         <>
-            <main>
+            <div>
                 <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                     {/* Header */}
                     <div className="text-center mb-8">
@@ -946,7 +947,7 @@ export default function CreateEvent() {
                         </div>
                     </div>
                 </div>
-            </main>
+            </div>
 
             <Modal
                 isOpen={Boolean(submitStatus)}
@@ -957,7 +958,7 @@ export default function CreateEvent() {
                         setSubmitStatus(null);
                     }
                 }}
-                title={submitStatus === "success" ? "Event Submitted 🎉" : "Submission Failed"}
+                title={submitStatus === "success" ? "Event Submitted" : "Submission Failed"}
                 maxWidth="max-w-sm"
                 footer={
                     <div className="flex justify-end gap-3 w-full">

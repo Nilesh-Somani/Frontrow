@@ -387,6 +387,16 @@ const router = createBrowserRouter(
             {lazyPage(<Auth />)}
           </GuestRoute>
         } />
+        <Route path="/auth/:mode/recovery/:recoveryToken" element={
+          <GuestRoute>
+            {lazyPage(<Auth />)}
+          </GuestRoute>
+        } />
+        <Route path="/auth/:mode/recovery/*" element={
+          <GuestRoute>
+            {lazyPage(<Auth />)}
+          </GuestRoute>
+        } />
         <Route path="/auth/:mode" element={
           <GuestRoute>
             {lazyPage(<Auth />)}

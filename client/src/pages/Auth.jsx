@@ -11,7 +11,16 @@ import {
   checkEmailAvailability,
   checkUserIdAvailability,
 } from "../store/auth/authSlice";
-import { AuthUserIcon, BrandIcon, OrganizerIcon, GoogleIcon, KeyIcon } from "../components/Icon";
+import {
+  AuthUserIcon,
+  BrandIcon,
+  OrganizerIcon,
+  GoogleIcon,
+  KeyIcon,
+  LockIcon,
+  CheckIcon,
+  CloseIcon,
+} from "../components/Icon";
 import api, { API_BASE_URL } from "../api/axios";
 import { Form, Input, Textarea, Toast, Button } from "../ui";
 import PasswordStrengthMeter from "../components/PasswordStrengthMeter";
@@ -65,29 +74,28 @@ export default function Auth() {
   // where user came from (protected route)
   const from = location.state?.from;
 
-  const { mode: routeMode } = useParams();
+  const { mode: routeMode, recoveryToken: routeRecoveryToken } = useParams();
   const parsedAuthUrl = useMemo(
     () => parseAuthUrl(location.pathname, location.search),
     [location.pathname, location.search]
   );
   const mode = routeMode || parsedAuthUrl.mode || "signin";
+  const activeRecoveryToken = routeRecoveryToken || parsedAuthUrl.recoveryToken;
   const isSignIn = mode === "signin";
 
   const pageTitle = mode === "signup" ? "Sign Up" : mode === "2fa" ? "Two-Factor Verification" : "Sign In";
   usePageTitle(pageTitle);
 
-  // Convert any legacy /auth?mode=...&oauthError=... query strings to beautified semantic paths
+  // Convert any legacy /auth?mode=...&oauthError=...&recoveryToken=... query strings to beautified semantic paths
   useEffect(() => {
     if (parsedAuthUrl.hadLegacyQuery) {
       const targetUrl = buildAuthUrl({
         mode: parsedAuthUrl.mode,
         errorType: parsedAuthUrl.errorType,
         provider: parsedAuthUrl.provider,
+        recoveryToken: parsedAuthUrl.recoveryToken,
       });
-      const tokenQuery = parsedAuthUrl.recoveryToken
-        ? `?recoveryToken=${encodeURIComponent(parsedAuthUrl.recoveryToken)}`
-        : "";
-      navigate(`${targetUrl}${tokenQuery}`, { replace: true, state: location.state });
+      navigate(targetUrl, { replace: true, state: location.state });
     }
   }, [parsedAuthUrl, navigate, location.state]);
 
@@ -149,9 +157,9 @@ export default function Auth() {
     };
   }, []);
 
-  // Load suspension details if redirected back from Google OAuth with ?recoveryToken=...
+  // Load suspension details if redirected back from Google OAuth with /recovery/:recoveryToken or legacy ?recoveryToken=...
   useEffect(() => {
-    const token = parsedAuthUrl.recoveryToken;
+    const token = activeRecoveryToken;
     if (!token) return;
     let active = true;
     api
@@ -173,7 +181,7 @@ export default function Auth() {
     return () => {
       active = false;
     };
-  }, [parsedAuthUrl.recoveryToken]);
+  }, [activeRecoveryToken]);
 
   useEffect(() => {
     let active = true;
@@ -444,18 +452,21 @@ export default function Auth() {
         </span>
       )}
       {!checkingUserId && availability.userId === true && userIdVal.isValid && (
-        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
-          ✓ Available
+        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
+          <CheckIcon size={12} />
+          <span>Available</span>
         </span>
       )}
       {!checkingUserId && availability.userId === false && userIdVal.isValid && (
-        <span className="text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 px-2 py-0.5 rounded-md border border-red-200 dark:border-red-800">
-          ✗ Taken
+        <span className="text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 px-2 py-0.5 rounded-md border border-red-200 dark:border-red-800 inline-flex items-center gap-1">
+          <CloseIcon size={12} />
+          <span>Taken</span>
         </span>
       )}
       {!checkingUserId && userId && !userIdVal.isValid && (
-        <span className="text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800">
-          ✗ Invalid
+        <span className="text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800 inline-flex items-center gap-1">
+          <CloseIcon size={12} />
+          <span>Invalid</span>
         </span>
       )}
     </div>
@@ -646,7 +657,7 @@ export default function Auth() {
                   setAppealMessage("");
                   setAppealError("");
                   setAppealFeedback("");
-                  if (parsedAuthUrl.recoveryToken) {
+                  if (activeRecoveryToken) {
                     navigate("/auth/signin", { replace: true });
                   }
                 }}
@@ -658,8 +669,8 @@ export default function Auth() {
           ) : challenge2FA ? (
             <Form className="space-y-6" onSubmit={handleVerify2FASubmit}>
               <div className="text-center py-2">
-                <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 flex items-center justify-center mx-auto text-xl font-bold mb-3">
-                  🔐
+                <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 flex items-center justify-center mx-auto mb-3">
+                  <LockIcon size={22} />
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-400">
                   A one-time verification code is required to access your account.

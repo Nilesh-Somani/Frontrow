@@ -8,7 +8,7 @@ import {
     markAllAsRead,
     deleteNotification,
 } from "../store/notifications/notificationsSlice";
-import axios from "../api/axios";
+import api from "../api/axios";
 import { getAuthToken } from "../utils/storage";
 import { buildNotificationsStreamUrl } from "../utils/notificationUrl";
 
@@ -29,7 +29,7 @@ export const useNotifications = () => {
         }
     }, [dispatch, user]);
 
-    // Establish SSE stream connection
+    // Establish SSE stream connection using a short-lived single-use ticket
     useEffect(() => {
         const token = getAuthToken();
         if (!user || !token) return;
@@ -39,39 +39,66 @@ export const useNotifications = () => {
             (import.meta.env.PROD && typeof window !== "undefined"
                 ? window.location.origin
                 : "http://localhost:5000");
-        const streamUrl = buildNotificationsStreamUrl(rawApiUrl, token);
 
-        try {
-            const es = new EventSource(streamUrl, { withCredentials: true });
-            eventSourceRef.current = es;
+        let cancelled = false;
+        let retryTimer = null;
+        let retryAttempt = 0;
 
-            es.addEventListener("connected", () => {
-                // Connection established
-            });
-
-            const handleIncomingNotification = (e) => {
-                try {
-                    const data = JSON.parse(e.data);
-                    if (data) {
-                        const notif = data.notification || data;
-                        dispatch(notificationReceived(notif));
-                    }
-                } catch {
-                    // ignore malformed data
+        const handleIncomingNotification = (e) => {
+            try {
+                const data = JSON.parse(e.data);
+                if (data) {
+                    const notif = data.notification || data;
+                    dispatch(notificationReceived(notif));
                 }
-            };
+            } catch {
+                // ignore malformed data
+            }
+        };
 
-            es.addEventListener("notification", handleIncomingNotification);
-            es.addEventListener("message", handleIncomingNotification);
+        const connectStream = async () => {
+            if (cancelled) return;
+            try {
+                const res = await api.post("/notifications/stream-ticket");
+                if (cancelled) return;
 
-            es.onerror = () => {
-                // EventSource will automatically attempt reconnection
-            };
-        } catch {
-            // fallback gracefully
-        }
+                const ticket = res?.data?.data?.ticket || res?.data?.ticket || "";
+                if (!ticket) return;
+
+                const streamUrl = buildNotificationsStreamUrl(rawApiUrl, ticket);
+                const es = new EventSource(streamUrl, { withCredentials: true });
+                eventSourceRef.current = es;
+
+                es.addEventListener("connected", () => {
+                    retryAttempt = 0;
+                });
+
+                es.addEventListener("notification", handleIncomingNotification);
+                es.addEventListener("message", handleIncomingNotification);
+
+                es.onerror = () => {
+                    es.close();
+                    if (eventSourceRef.current === es) {
+                        eventSourceRef.current = null;
+                    }
+                    if (!cancelled && retryAttempt < 3) {
+                        const delayMs = Math.min(30000, 3000 * Math.pow(2, retryAttempt));
+                        retryAttempt += 1;
+                        retryTimer = setTimeout(connectStream, delayMs);
+                    }
+                };
+            } catch {
+                // fallback gracefully
+            }
+        };
+
+        connectStream();
 
         return () => {
+            cancelled = true;
+            if (retryTimer) {
+                clearTimeout(retryTimer);
+            }
             if (eventSourceRef.current) {
                 eventSourceRef.current.close();
                 eventSourceRef.current = null;
@@ -118,7 +145,7 @@ export const useNotifications = () => {
                 }
             }
 
-            const { data } = await axios.post("/notifications/signal", payload);
+            const { data } = await api.post("/notifications/signal", payload);
             return data.data;
         } catch {
             return null;

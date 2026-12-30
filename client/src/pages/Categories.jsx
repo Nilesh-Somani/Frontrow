@@ -35,7 +35,7 @@ export default function Categories() {
   );
 
   return (
-    <main className="bg-gray-50 dark:bg-gray-900 flex-1">
+    <div className="bg-gray-50 dark:bg-gray-900 flex-1">
       <div className="max-w-7xl mx-auto px-6 py-16">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
@@ -127,6 +127,6 @@ export default function Categories() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }

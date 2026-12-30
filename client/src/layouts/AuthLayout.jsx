@@ -20,6 +20,12 @@ export default function AuthLayout() {
 
     return (
         <div className="min-h-screen min-h-[100dvh] flex flex-col bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 w-full max-w-full min-w-0 transition-colors">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[250] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-purple-600 focus:text-white focus:font-semibold focus:shadow-lg focus:outline-none"
+            >
+                Skip to content
+            </a>
             <header className="w-full border-b border-gray-200 dark:border-gray-800 bg-white/85 dark:bg-gray-900/85 backdrop-blur-md">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
                     <Link
@@ -43,7 +49,7 @@ export default function AuthLayout() {
                 </div>
             </header>
 
-            <main className="flex-1 flex flex-col w-full max-w-full min-w-0">
+            <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col w-full max-w-full min-w-0 focus:outline-none">
                 <ErrorBoundary>
                     <Outlet />
                 </ErrorBoundary>

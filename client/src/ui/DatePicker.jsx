@@ -16,6 +16,7 @@ import {
     ArrowRightIcon,
 } from "../components/Icon";
 import FormFieldError from "./FormFieldError";
+import { notifyOverlayOpened, notifyOverlayClosed } from "../utils/overlayCoordinator";
 import {
     normalizeDateString,
     parseDateParts,
@@ -689,16 +690,30 @@ const DatePicker = forwardRef(function DatePicker(
         };
     }, [open, viewMode, updatePosition]);
 
-    // Dismiss on outside click or Escape key
+    const closeCalendar = useCallback(() => {
+        setOpen(false);
+        setViewMode("days");
+    }, []);
+
+    // Coordinate mutual exclusion with other floating overlays
+    useEffect(() => {
+        if (open) {
+            notifyOverlayOpened(dialogId, closeCalendar);
+        } else {
+            notifyOverlayClosed(dialogId);
+        }
+        return () => notifyOverlayClosed(dialogId);
+    }, [open, dialogId, closeCalendar]);
+
+    // Dismiss on outside pointerdown or capture-phase Escape key
     useEffect(() => {
         if (!open) return;
 
-        const handleMouseDown = (e) => {
+        const handlePointerDown = (e) => {
             const inTrigger = containerRef.current?.contains(e.target);
             const inPopup = popupRef.current?.contains(e.target);
             if (!inTrigger && !inPopup) {
-                setOpen(false);
-                setViewMode("days");
+                closeCalendar();
             }
         };
 
@@ -708,19 +723,19 @@ const DatePicker = forwardRef(function DatePicker(
                 if (viewMode !== "days") {
                     setViewMode("days");
                 } else {
-                    setOpen(false);
+                    closeCalendar();
                     triggerRef.current?.focus({ preventScroll: true });
                 }
             }
         };
 
-        document.addEventListener("mousedown", handleMouseDown);
-        document.addEventListener("keydown", handleKeyDown);
+        document.addEventListener("pointerdown", handlePointerDown, true);
+        document.addEventListener("keydown", handleKeyDown, true);
         return () => {
-            document.removeEventListener("mousedown", handleMouseDown);
-            document.removeEventListener("keydown", handleKeyDown);
+            document.removeEventListener("pointerdown", handlePointerDown, true);
+            document.removeEventListener("keydown", handleKeyDown, true);
         };
-    }, [open, viewMode]);
+    }, [open, viewMode, closeCalendar]);
 
     // Focus the active day button when navigating via keyboard in "days" view
     useEffect(() => {
@@ -1080,7 +1095,7 @@ const DatePicker = forwardRef(function DatePicker(
     const popupStyle = floatingCoords.isReady
         ? {
               position: "fixed",
-              zIndex: 9999,
+              zIndex: 180,
               top:
                   floatingCoords.top !== "auto"
                       ? `${floatingCoords.top}px`
@@ -1098,7 +1113,7 @@ const DatePicker = forwardRef(function DatePicker(
           }
         : {
               position: "fixed",
-              zIndex: 9999,
+              zIndex: 180,
               visibility: "hidden",
               width: `${POPUP_WIDTH}px`,
               maxWidth: `calc(100vw - ${VIEWPORT_PADDING * 2}px)`,
@@ -1114,10 +1129,10 @@ const DatePicker = forwardRef(function DatePicker(
             role="dialog"
             aria-modal="false"
             aria-label={label ? `Choose ${label}` : "Choose date"}
+            data-dialog-portal="true"
             data-scale-mode={floatingCoords.scaleMode}
             data-placement={floatingCoords.placement}
             style={popupStyle}
-            onMouseDown={(e) => e.stopPropagation()}
             onKeyDown={handleCalendarKeyDown}
             className={`rounded-xl overflow-hidden select-none transition-opacity duration-150 ${
                 theme.popup || activeVariant.popup

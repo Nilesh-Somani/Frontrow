@@ -27,6 +27,7 @@ import { usePreferences } from "../hooks/usePreferences";
 import { useDataFilters } from "../hooks/useDataFilters";
 import { hasPermission } from "../utils/permissions";
 import { formatMoney } from "../utils/currency";
+import { escapeCsvCell, buildCsvContent } from "../utils/csv";
 
 export default function OrganizerAttendees() {
     usePageTitle("Attendee Management");
@@ -150,14 +151,6 @@ export default function OrganizerAttendees() {
         }
     };
 
-    const escapeCsvCell = (value) => {
-        const str = value === null || value === undefined ? "" : String(value);
-        if (/[",\n\r]/.test(str)) {
-            return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-    };
-
     const handleExport = () => {
         const headers = [
             "Booking ID",
@@ -189,10 +182,8 @@ export default function OrganizerAttendees() {
             formatDate(a.createdAt),
         ]);
 
-        const csvContent = [
-            headers.map(escapeCsvCell).join(","),
-            ...rows.map((r) => r.map(escapeCsvCell).join(",")),
-        ].join("\r\n");
+        const csvContent = buildCsvContent([headers, ...rows]);
+        void escapeCsvCell;
 
         const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);

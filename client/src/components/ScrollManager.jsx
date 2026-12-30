@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { parseSectionFromPath } from "../utils/routeUtils";
+import { getScrollBehavior } from "../utils/scroll";
 
 /**
  * Global navigation-aware scrolling manager.
@@ -35,7 +36,7 @@ export default function ScrollManager() {
                 document.querySelector(`[name="${section}"]`);
 
             if (el) {
-                el.scrollIntoView({ behavior: "smooth", block: "start" });
+                el.scrollIntoView({ behavior: getScrollBehavior("smooth"), block: "start" });
                 return true;
             }
             return false;

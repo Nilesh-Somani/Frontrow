@@ -124,7 +124,7 @@ export default function Features() {
   usePageTitle("Features");
 
   return (
-    <main className="flex-1 bg-gray-50 dark:bg-gray-900">
+    <div className="flex-1 bg-gray-50 dark:bg-gray-900">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
         {/* Header */}
         <section className="text-center max-w-3xl mx-auto">
@@ -241,6 +241,6 @@ export default function Features() {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

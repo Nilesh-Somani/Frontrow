@@ -18,6 +18,16 @@ import { buildUserProfileUrl } from "../utils/routeUtils";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { usePreferences } from "../hooks/usePreferences";
 import Tooltip from "../ui/Tooltip";
+import {
+    AuthUserIcon,
+    ViewIcon,
+    LocationIcon,
+    LinkIcon,
+    CalendarOutlineIcon,
+    MailIcon,
+    PhoneIcon,
+    CloseIcon,
+} from "../components/Icon";
 
 export default function Profile() {
     const dispatch = useDispatch();
@@ -647,8 +657,8 @@ export default function Profile() {
             return (
                 <div className="py-16 bg-gray-50 dark:bg-gray-900 flex-1 w-full flex items-center justify-center px-4">
                     <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-8 sm:p-12 text-center max-w-lg w-full shadow-xs">
-                        <div className="w-16 h-16 bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-300 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
-                            👤
+                        <div className="w-16 h-16 bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-300 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <AuthUserIcon size={28} />
                         </div>
                         <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Profile Unavailable</h2>
                         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 leading-relaxed">
@@ -680,7 +690,9 @@ export default function Profile() {
                     {isOwnPublicProfile && (
                         <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
                             <div className="flex items-center gap-3 text-center sm:text-left">
-                                <span className="text-2xl" role="img" aria-label="preview">👁️</span>
+                                <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 shrink-0" aria-hidden="true">
+                                    <ViewIcon size={20} />
+                                </span>
                                 <div>
                                     <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                                         Public Profile Preview
@@ -750,7 +762,7 @@ export default function Profile() {
                                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-3 text-xs text-gray-600 dark:text-gray-400">
                                     {(publicUser.profile?.address?.city || publicUser.profile?.address?.country) && (
                                         <div className="flex items-center gap-1.5">
-                                            <span>📍</span>
+                                            <LocationIcon size={14} className="shrink-0 text-gray-400" />
                                             <span>
                                                 {[
                                                     publicUser.profile.address.city,
@@ -762,7 +774,7 @@ export default function Profile() {
                                     )}
                                     {publicUser.profile?.website && (
                                         <div className="flex items-center gap-1.5">
-                                            <span>🔗</span>
+                                            <LinkIcon size={14} className="shrink-0 text-gray-400" />
                                             <a
                                                 href={publicUser.profile.website}
                                                 target="_blank"
@@ -775,7 +787,7 @@ export default function Profile() {
                                     )}
                                     {publicUser.createdAt && (
                                         <div className="flex items-center gap-1.5 text-gray-400 dark:text-gray-500">
-                                            <span>📅</span>
+                                            <CalendarOutlineIcon size={14} className="shrink-0" />
                                             <span>Member since {formatDate(publicUser.createdAt)}</span>
                                         </div>
                                     )}
@@ -788,13 +800,13 @@ export default function Profile() {
                             <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-700 flex flex-wrap gap-6 text-sm">
                                 {publicUser.email && (
                                     <div className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                                        <span className="text-gray-400">✉️</span>
+                                        <MailIcon size={16} className="text-gray-400 shrink-0" />
                                         <span>{publicUser.email}</span>
                                     </div>
                                 )}
                                 {publicUser.profile?.phone && (
                                     <div className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                                        <span className="text-gray-400">📞</span>
+                                        <PhoneIcon size={16} className="text-gray-400 shrink-0" />
                                         <span>{publicUser.profile.phone}</span>
                                     </div>
                                 )}
@@ -973,7 +985,7 @@ export default function Profile() {
                                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/40 border border-teal-200 dark:border-teal-800 transition-colors shadow-xs"
                                     aria-label="View how your profile appears to other users"
                                 >
-                                    <span>👁️</span>
+                                    <ViewIcon size={16} className="shrink-0" />
                                     <span>View Public Profile</span>
                                 </Link>
                             </Tooltip>
@@ -1020,10 +1032,11 @@ export default function Profile() {
                         <span>{successMessage}</span>
                         <button
                             type="button"
+                            aria-label="Dismiss success notification"
                             onClick={() => setSuccessMessage("")}
-                            className="text-teal-600 dark:text-teal-400 hover:text-teal-900 dark:hover:text-teal-100 text-xs font-bold cursor-pointer"
+                            className="text-teal-600 dark:text-teal-400 hover:text-teal-900 dark:hover:text-teal-100 cursor-pointer"
                         >
-                            ✕
+                            <CloseIcon size={16} />
                         </button>
                     </div>
                 )}
@@ -1032,10 +1045,11 @@ export default function Profile() {
                         <span>{errorMessage}</span>
                         <button
                             type="button"
+                            aria-label="Dismiss error notification"
                             onClick={() => setErrorMessage("")}
-                            className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-100 text-xs font-bold cursor-pointer"
+                            className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-100 cursor-pointer"
                         >
-                            ✕
+                            <CloseIcon size={16} />
                         </button>
                     </div>
                 )}
@@ -1395,7 +1409,7 @@ export default function Profile() {
                                     to={buildUserProfileUrl(authUser?.userId || authUser?._id)}
                                     className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/40 text-teal-700 dark:text-teal-300 text-xs font-medium transition-colors self-start sm:self-auto shadow-xs"
                                 >
-                                    <span>👁️</span>
+                                    <ViewIcon size={15} className="shrink-0" />
                                     <span>Preview Public Profile</span>
                                 </Link>
                             </div>

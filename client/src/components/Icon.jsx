@@ -114,6 +114,12 @@ import {
   RiKey2Line,
   RiBookmarkLine,
   RiBookmarkFill,
+  RiSmartphoneLine,
+  RiTabletLine,
+  RiFireLine,
+  RiPhoneLine,
+  RiAlertLine,
+  RiLockLine,
 } from "react-icons/ri";
 
 import {
@@ -700,6 +706,30 @@ export const BookmarkIcon = ({ size = 18, className = "" }) => (
 
 export const BookmarkFillIcon = ({ size = 18, className = "" }) => (
   <RiBookmarkFill size={size} className={className} />
+);
+
+export const SmartphoneIcon = ({ size = 18, className = "" }) => (
+  <RiSmartphoneLine size={size} className={className} aria-hidden="true" />
+);
+
+export const TabletIcon = ({ size = 18, className = "" }) => (
+  <RiTabletLine size={size} className={className} aria-hidden="true" />
+);
+
+export const FlameIcon = ({ size = 16, className = "" }) => (
+  <RiFireLine size={size} className={className} aria-hidden="true" />
+);
+
+export const PhoneIcon = ({ size = 16, className = "" }) => (
+  <RiPhoneLine size={size} className={className} aria-hidden="true" />
+);
+
+export const AlertWarningIcon = ({ size = 16, className = "" }) => (
+  <RiAlertLine size={size} className={className} aria-hidden="true" />
+);
+
+export const LockIcon = ({ size = 18, className = "" }) => (
+  <RiLockLine size={size} className={className} aria-hidden="true" />
 );
 
 export const GoogleIcon = ({ size = 18, className = "" }) => (

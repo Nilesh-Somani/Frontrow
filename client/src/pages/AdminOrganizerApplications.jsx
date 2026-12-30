@@ -114,7 +114,7 @@ export default function AdminOrganizerApplications() {
 
     return (
         <AdminShell>
-            <main className="pb-16 py-6 lg:py-8 flex-1 min-w-0">
+            <div className="pb-16 py-6 lg:py-8 flex-1 min-w-0">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     {/* Header */}
                     <div className="flex flex-col gap-4 mb-6">
@@ -240,7 +240,7 @@ export default function AdminOrganizerApplications() {
                         </div>
                     )}
                 </div>
-            </main>
+            </div>
 
             {/* ---------------- REJECTION MODAL ---------------- */}
             <ConfirmDialog

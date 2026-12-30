@@ -351,7 +351,7 @@ export default function OrganizerApplication() {
     };
 
     return (
-        <main>
+        <div>
             <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 <div className="text-center mb-8">
                     <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-4">
@@ -833,6 +833,6 @@ export default function OrganizerApplication() {
                     </div>
                 </Form>
             </div>
-        </main>
+        </div>
     );
 }

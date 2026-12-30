@@ -708,7 +708,7 @@ export function resolveAuthErrorMessage(errorType = "", fallbackMessage = "") {
  * Example: buildAuthUrl({ mode: "signin", errorType: "google_not_configured" })
  * -> "/auth/signin/error/google_not_configured"
  */
-export function buildAuthUrl({ mode = "signin", errorType = "", provider = "" } = {}) {
+export function buildAuthUrl({ mode = "signin", errorType = "", provider = "", recoveryToken = "" } = {}) {
     const cleanMode = mode === "signup" || mode === "2fa" ? mode : "signin";
     const parts = ["auth", cleanMode];
 
@@ -725,6 +725,10 @@ export function buildAuthUrl({ mode = "signin", errorType = "", provider = "" } 
 
     if (provider) {
         parts.push("provider", encodeSegment(String(provider).trim().toLowerCase()));
+    }
+
+    if (recoveryToken) {
+        parts.push("recovery", encodeSegment(String(recoveryToken).trim()));
     }
 
     return `/${parts.join("/")}`;
@@ -758,6 +762,8 @@ export function parseAuthUrl(pathname = "", searchStr = "") {
                 result.errorMessage = resolveAuthErrorMessage(result.errorType);
             } else if (key === "provider" && i + 1 < segments.length) {
                 result.provider = decodeSegment(segments[++i]).toLowerCase();
+            } else if (key === "recovery" && i + 1 < segments.length) {
+                result.recoveryToken = decodeSegment(segments[++i]);
             }
         }
     }
@@ -780,8 +786,9 @@ export function parseAuthUrl(pathname = "", searchStr = "") {
                 result.hadLegacyQuery = true;
             }
             const qRecoveryToken = sp.get("recoveryToken");
-            if (qRecoveryToken) {
+            if (qRecoveryToken && !result.recoveryToken) {
                 result.recoveryToken = qRecoveryToken;
+                result.hadLegacyQuery = true;
             }
         } catch {
             // ignore malformed query strings

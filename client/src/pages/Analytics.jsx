@@ -18,6 +18,7 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { usePreferences } from "../hooks/usePreferences";
 import { formatMoney } from "../utils/currency";
 import { formatDate } from "../utils/timezone";
+import { buildCsvContent } from "../utils/csv";
 import Tooltip from "../ui/Tooltip";
 
 function KpiCard({ label, value, icon: Icon, color }) {
@@ -318,10 +319,10 @@ export default function Analytics() {
         if (!snapshot) return;
         const rows = [
             ["Frontrow Analytics Report"],
-            [`Generated At`, new Date().toISOString()],
-            [`Timeframe`, timeFrame],
-            [`Role`, role],
-            [`Scope`, selectedEvent === "all" ? "All Events" : `Event ID: ${selectedEvent}`],
+            ["Generated At", new Date().toISOString()],
+            ["Timeframe", timeFrame],
+            ["Role", role],
+            ["Scope", selectedEvent === "all" ? "All Events" : `Event ID: ${selectedEvent}`],
             [],
             ["Summary Metrics"],
             ["Total Revenue / Spent", snapshot.metrics?.totalRevenue ?? 0],
@@ -337,32 +338,34 @@ export default function Analytics() {
             ["Top Performing Events"],
             ["Title", "Bookings", "Revenue"],
             ...(snapshot.topEvents || []).map((e) => [
-                `"${(e.title || "Untitled").replace(/"/g, '""')}"`,
+                e.title || "Untitled",
                 e.bookings || 0,
-                e.revenue || 0
+                e.revenue || 0,
             ]),
             [],
             ["Top Categories"],
             ["Category Name", "Count", "Revenue"],
             ...(snapshot.topCategories || []).map((c) => [
-                `"${(c.name || "General").replace(/"/g, '""')}"`,
+                c.name || "General",
                 c.count || 0,
-                c.revenue || 0
-            ])
+                c.revenue || 0,
+            ]),
         ];
 
-        const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + rows.map((r) => r.join(",")).join("\n");
-        const encodedUri = encodeURI(csvContent);
+        const csvContent = buildCsvContent(rows);
+        const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.setAttribute("href", encodedUri);
+        link.setAttribute("href", url);
         link.setAttribute("download", `frontrow-analytics-${timeFrame}-${new Date().toISOString().slice(0, 10)}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     };
 
     const mainContent = (
-        <main className="min-h-[calc(100vh-140px)] bg-gray-50 dark:bg-gray-900 transition-colors duration-200 flex-1 min-w-0">
+        <div className="min-h-[calc(100dvh-140px)] bg-gray-50 dark:bg-gray-900 transition-colors duration-200 flex-1 min-w-0">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 {loading && !snapshot ? (
                     <PageLoader label="Loading analytics..." />
@@ -649,6 +652,7 @@ export default function Analytics() {
                                                                             >
                                                                                 <div
                                                                                     tabIndex={0}
+                                                                                    role="img"
                                                                                     aria-label={`${item.label}: ${formatMetricVal(val)}`}
                                                                                     className={`w-full max-w-[36px] sm:max-w-[44px] rounded-t-md transition-all duration-300 cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-400 ${
                                                                                         metricMode === "revenue"
@@ -1038,6 +1042,7 @@ export default function Analytics() {
                                                         <Tooltip content={tooltipContent} variant="admin" placement="top" wrapperClassName="block w-full">
                                                             <div
                                                                 tabIndex={0}
+                                                                role="img"
                                                                 aria-label={tooltipContent}
                                                                 className="w-full bg-gray-100 dark:bg-gray-700/60 h-3.5 rounded-full overflow-hidden cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-400 relative"
                                                             >
@@ -1208,7 +1213,7 @@ export default function Analytics() {
                     </>
                 )}
             </div>
-        </main>
+        </div>
     );
 
     return isAdmin ? <AdminShell>{mainContent}</AdminShell> : mainContent;

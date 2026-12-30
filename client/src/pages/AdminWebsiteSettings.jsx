@@ -637,7 +637,7 @@ export default function AdminWebsiteSettings() {
 
     return (
         <AdminShell>
-            <main className="flex-1 min-w-0 bg-gray-50 dark:bg-gray-900 py-6 lg:py-8 pb-16">
+            <div className="flex-1 min-w-0 bg-gray-50 dark:bg-gray-900 py-6 lg:py-8 pb-16">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                     {!isPermitted ? (
                         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-8 shadow-xs text-center max-w-xl mx-auto space-y-3">
@@ -1435,7 +1435,7 @@ export default function AdminWebsiteSettings() {
                         </>
                     )}
                 </div>
-            </main>
+            </div>
 
             {/* Confirmation Modal for Manual Log Cleanup */}
             <Modal

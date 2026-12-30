@@ -30,13 +30,19 @@ export default function MainLayout() {
 
     return (
         <div className="min-h-screen min-h-[100dvh] flex flex-col bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 w-full max-w-full">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[250] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-purple-600 focus:text-white focus:font-semibold focus:shadow-lg focus:outline-none"
+            >
+                Skip to content
+            </a>
             <Navbar />
 
-            <div className="flex-1 pt-15 flex flex-col w-full max-w-full min-w-0">
+            <main id="main-content" tabIndex={-1} className="flex-1 pt-15 flex flex-col w-full max-w-full min-w-0 focus:outline-none">
                 <ErrorBoundary>
                     <Outlet />
                 </ErrorBoundary>
-            </div>
+            </main>
 
             <Footer />
             <GuestPreferenceModal />

@@ -217,7 +217,7 @@ export default function AdminPermissionManagement() {
 
     return (
         <AdminShell>
-            <main className="pb-16 bg-gray-50 dark:bg-gray-900 flex-1 py-6 lg:py-8 min-w-0">
+            <div className="pb-16 bg-gray-50 dark:bg-gray-900 flex-1 py-6 lg:py-8 min-w-0">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                 {/* Header */}
                 <div className="flex flex-col gap-2">
@@ -568,7 +568,7 @@ export default function AdminPermissionManagement() {
                     </section>
                 </div>
             </div>
-        </main>
+        </div>
         </AdminShell>
     );
 }

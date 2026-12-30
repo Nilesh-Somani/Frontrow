@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useId } from "react";
 import { createPortal } from "react-dom";
 import FormFieldError from "./FormFieldError";
+import { notifyOverlayOpened, notifyOverlayClosed } from "../utils/overlayCoordinator";
 
 export default function MultiSelect({
     label,
@@ -25,6 +26,7 @@ export default function MultiSelect({
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [search, setSearch] = useState("");
+    const [validationError, setValidationError] = useState("");
     const [floatingCoords, setFloatingCoords] = useState({
         top: "auto",
         bottom: "auto",
@@ -42,6 +44,9 @@ export default function MultiSelect({
     const controlId = useId();
     const triggerId = `multiselect-${controlId}`;
     const labelId = `multiselect-label-${controlId}`;
+    const overlayId = `multiselect-${controlId}`;
+    const effectiveValidationError = Array.isArray(value) && value.length > 0 ? "" : validationError;
+    const activeError = error || effectiveValidationError;
 
     const isSearchable =
         searchable === true || (searchable === "auto" && options.length > 6);
@@ -102,18 +107,32 @@ export default function MultiSelect({
     }, [disabled, isSearchable, updatePosition]);
 
     useEffect(() => {
+        if (isOpen) {
+            notifyOverlayOpened(overlayId, closeMenu);
+        } else {
+            notifyOverlayClosed(overlayId);
+        }
+        return () => notifyOverlayClosed(overlayId);
+    }, [isOpen, overlayId, closeMenu]);
+
+    useEffect(() => {
         if (!isOpen) return;
         const handleScrollOrResize = () => updatePosition();
         window.addEventListener("resize", handleScrollOrResize);
         window.addEventListener("scroll", handleScrollOrResize, true);
+        window.visualViewport?.addEventListener("resize", handleScrollOrResize);
+        window.visualViewport?.addEventListener("scroll", handleScrollOrResize);
         return () => {
             window.removeEventListener("resize", handleScrollOrResize);
             window.removeEventListener("scroll", handleScrollOrResize, true);
+            window.visualViewport?.removeEventListener("resize", handleScrollOrResize);
+            window.visualViewport?.removeEventListener("scroll", handleScrollOrResize);
         };
     }, [isOpen, updatePosition]);
 
     useEffect(() => {
-        const handleClickOutside = (e) => {
+        if (!isOpen) return;
+        const handlePointerDown = (e) => {
             const inContainer = containerRef.current?.contains(e.target);
             const inPopup = popupRef.current?.contains(e.target);
             if (!inContainer && !inPopup) {
@@ -121,23 +140,26 @@ export default function MultiSelect({
             }
         };
         const handleKeyDown = (e) => {
-            if (e.key === "Escape" && isOpen) {
-                e.stopPropagation();
+            if (e.key === "Escape") {
+                e.preventDefault();
                 closeMenu();
                 triggerRef.current?.focus({ preventScroll: true });
             }
         };
-        document.addEventListener("mousedown", handleClickOutside);
-        document.addEventListener("keydown", handleKeyDown);
+        document.addEventListener("pointerdown", handlePointerDown, true);
+        document.addEventListener("keydown", handleKeyDown, true);
         return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
-            document.removeEventListener("keydown", handleKeyDown);
+            document.removeEventListener("pointerdown", handlePointerDown, true);
+            document.removeEventListener("keydown", handleKeyDown, true);
         };
     }, [isOpen, closeMenu]);
 
     const toggleOption = (val) => {
         const exists = value.includes(val);
         const updated = exists ? value.filter((v) => v !== val) : [...value, val];
+        if (updated.length > 0 && validationError) {
+            setValidationError("");
+        }
         onChange?.(updated);
     };
 
@@ -157,12 +179,12 @@ export default function MultiSelect({
             .includes(search.trim().toLowerCase());
     });
 
-    const showInvalid = Boolean(error) || Boolean(hasError);
+    const showInvalid = Boolean(activeError) || Boolean(hasError);
 
     const popupStyle = floatingCoords.isReady
         ? {
               position: "fixed",
-              zIndex: 9999,
+              zIndex: 180,
               top: floatingCoords.top !== "auto" ? floatingCoords.top : "auto",
               bottom:
                   floatingCoords.bottom !== "auto"
@@ -177,7 +199,7 @@ export default function MultiSelect({
         : {
               visibility: "hidden",
               position: "fixed",
-              zIndex: 9999,
+              zIndex: 180,
               display: "flex",
               flexDirection: "column",
           };
@@ -196,8 +218,8 @@ export default function MultiSelect({
         isOpen && !disabled ? (
             <div
                 ref={popupRef}
+                data-dialog-portal="true"
                 style={popupStyle}
-                onMouseDown={(e) => e.stopPropagation()}
                 className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 overflow-hidden"
             >
                 {isSearchable && (
@@ -294,6 +316,24 @@ export default function MultiSelect({
             data-custom-field="multiselect"
             className={`relative w-full ${className}`}
         >
+            {required && (
+                <input
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    value={Array.isArray(value) && value.length > 0 ? String(value.length) : ""}
+                    required={required}
+                    disabled={disabled}
+                    onChange={() => {}}
+                    onInvalid={(e) => {
+                        e.preventDefault();
+                        const cleanLbl = String(label || "Selection")
+                            .replace(/\s*\*$/, "")
+                            .trim();
+                        setValidationError(`${cleanLbl} is required`);
+                    }}
+                    className="sr-only pointer-events-none absolute inset-x-0 bottom-0 h-px w-full opacity-0"
+                />
+            )}
             {label && (
                 <label
                     id={labelId}
@@ -416,7 +456,7 @@ export default function MultiSelect({
 
             {typeof document !== "undefined" && createPortal(popupMarkup, document.body)}
 
-            {error && <FormFieldError message={error} />}
+            {activeError && <FormFieldError message={activeError} />}
         </div>
     );
 }

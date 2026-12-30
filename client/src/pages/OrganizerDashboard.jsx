@@ -279,7 +279,7 @@ export default function OrganizerDashboard() {
     }, [stats]);
 
     return (
-        <main className="py-8 bg-gray-50 dark:bg-gray-900 min-h-screen transition-colors">
+        <div className="py-8 bg-gray-50 dark:bg-gray-900 min-h-dvh transition-colors">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 {/* ================= HEADER ================= */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
@@ -927,6 +927,6 @@ export default function OrganizerDashboard() {
                 cancelText="Cancel"
                 loading={deletingEvent}
             />
-        </main>
+        </div>
     );
 }

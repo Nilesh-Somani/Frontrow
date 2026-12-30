@@ -12,23 +12,54 @@
     <script>
       (function() {
         try {
-          var authUser = JSON.parse(localStorage.getItem('authUser') || 'null');
-          var guestPrefs = JSON.parse(localStorage.getItem('guestPreferences') || 'null');
+          var readSessionJson = function(key) {
+            try {
+              var raw = window.sessionStorage && window.sessionStorage.getItem(key);
+              return raw && raw !== 'undefined' ? JSON.parse(raw) : null;
+            } catch (err) {
+              return null;
+            }
+          };
+          var readCookie = function(name) {
+            try {
+              var prefix = encodeURIComponent(name) + '=';
+              var parts = document.cookie ? document.cookie.split('; ') : [];
+              for (var i = 0; i < parts.length; i++) {
+                if (parts[i].indexOf(prefix) === 0) {
+                  return decodeURIComponent(parts[i].slice(prefix.length));
+                }
+              }
+            } catch (err) {}
+            return null;
+          };
+          var authUser = readSessionJson('authUser');
+          var guestPrefs = readSessionJson('guestPreferences');
+          if (!guestPrefs) {
+            var cookieRaw = readCookie('eh_guest_prefs');
+            if (cookieRaw) {
+              try { guestPrefs = JSON.parse(cookieRaw); } catch (err) {}
+            }
+          }
           var theme = (authUser && authUser.settings && authUser.settings.preferences && authUser.settings.preferences.theme) ||
                       (guestPrefs && guestPrefs.theme) ||
                       'system';
           var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var root = document.documentElement;
+          var bg = isDark ? '#111827' : '#f9fafb';
           if (isDark) {
             root.classList.add('dark');
             root.setAttribute('data-theme', 'dark');
             root.style.colorScheme = 'dark';
-            root.style.backgroundColor = '#111827';
+            root.style.backgroundColor = bg;
           } else {
             root.classList.remove('dark');
             root.setAttribute('data-theme', 'light');
             root.style.colorScheme = 'light';
-            root.style.backgroundColor = '#f9fafb';
+            root.style.backgroundColor = bg;
+          }
+          var metaThemeColor = document.querySelector('meta[name="theme-color"]:not([media])');
+          if (metaThemeColor) {
+            metaThemeColor.setAttribute('content', bg);
           }
         } catch (e) {}
       })();

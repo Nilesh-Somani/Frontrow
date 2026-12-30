@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Toggle from "../../ui/Toggle";
 import SaveButton from "../../ui/SaveButton";
+import { MailIcon, NotificationIcon, SmartphoneIcon, GlobeIcon } from "../../components/Icon";
 
 /**
  * NotificationSection
@@ -139,7 +140,8 @@ export default function NotificationSection({
                 {/* Email Notifications */}
                 <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-5 space-y-4">
                     <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                        <span>✉️</span> Email Notifications
+                        <MailIcon size={16} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                        <span>Email Notifications</span>
                     </h3>
                     <div className="space-y-3 pl-2">
                         <Toggle
@@ -176,7 +178,8 @@ export default function NotificationSection({
                 {/* In-App Notifications */}
                 <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-5 space-y-4">
                     <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                        <span>🔔</span> In-App Notifications
+                        <NotificationIcon size={16} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                        <span>In-App Notifications</span>
                     </h3>
                     <div className="space-y-3 pl-2">
                         <Toggle
@@ -206,7 +209,8 @@ export default function NotificationSection({
                 {/* SMS Notifications */}
                 <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-5 space-y-4">
                     <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                        <span>📱</span> SMS Notifications
+                        <SmartphoneIcon size={16} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                        <span>SMS Notifications</span>
                     </h3>
                     <div className="space-y-3 pl-2">
                         <Toggle
@@ -230,7 +234,8 @@ export default function NotificationSection({
                 <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                            <span>🌐</span> Browser / Web Push Notifications
+                            <GlobeIcon size={16} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                            <span>Browser / Web Push Notifications</span>
                         </h3>
                         <span
                             className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${

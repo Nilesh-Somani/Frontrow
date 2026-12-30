@@ -6,6 +6,8 @@ import {
     LocationIcon,
     BookingsIcon,
     ArrowRightIcon,
+    CheckIcon,
+    AlertWarningIcon,
 } from "../components/Icon";
 import { getCategoryIcon, getCustomCategoryIconUrl } from "../utils/categoryIcons";
 import {
@@ -590,7 +592,7 @@ export default function Home() {
                         {authUser && newsletterSubscribed ? (
                             <div className="mt-6 max-w-lg mx-auto bg-white/15 dark:bg-gray-900/60 backdrop-blur-xs border border-white/25 dark:border-purple-800/60 rounded-xl p-5 space-y-3 shadow-md">
                                 <p className="text-sm font-semibold text-emerald-100 flex items-center justify-center gap-2">
-                                    <span>✓</span>
+                                    <CheckIcon size={16} className="shrink-0" />
                                     <span>
                                         Subscribed to Frontrow updates as{" "}
                                         <strong className="text-white underline decoration-white/40">
@@ -659,13 +661,15 @@ export default function Home() {
                         )}
 
                         {newsletterError && (
-                            <p role="alert" className="text-xs text-amber-100 mt-3 font-medium">
-                                ⚠ {newsletterError}
+                            <p role="alert" className="text-xs text-amber-100 mt-3 font-medium inline-flex items-center justify-center gap-1.5">
+                                <AlertWarningIcon size={14} className="shrink-0" />
+                                <span>{newsletterError}</span>
                             </p>
                         )}
                         {(newsletterSubscribed || newsletterFeedback) && !newsletterError && (
-                            <p className="text-xs text-emerald-100 mt-3 font-medium">
-                                ✓ {newsletterFeedback || "You have successfully subscribed to event updates!"}
+                            <p className="text-xs text-emerald-100 mt-3 font-medium inline-flex items-center justify-center gap-1.5">
+                                <CheckIcon size={14} className="shrink-0" />
+                                <span>{newsletterFeedback || "You have successfully subscribed to event updates!"}</span>
                             </p>
                         )}
                     </div>

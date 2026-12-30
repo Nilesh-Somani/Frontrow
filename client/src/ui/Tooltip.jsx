@@ -1,8 +1,50 @@
 import { useState, useRef, useEffect, useId, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { notifyOverlayOpened, notifyOverlayClosed } from "../utils/overlayCoordinator";
 
 const VIEWPORT_PADDING = 8;
 const GAP = 8;
+
+let modalityInitialized = false;
+
+function initInputModalityTracking() {
+    if (modalityInitialized || typeof document === "undefined") return;
+    modalityInitialized = true;
+
+    const root = document.documentElement;
+    if (!root.getAttribute("data-input-modality")) {
+        root.setAttribute("data-input-modality", "pointer");
+    }
+
+    const onKeyDown = (e) => {
+        if (e.key === "Tab" || e.key.startsWith("Arrow") || e.key === "Enter" || e.key === " ") {
+            root.setAttribute("data-input-modality", "keyboard");
+        }
+    };
+    const onPointer = () => {
+        root.setAttribute("data-input-modality", "pointer");
+    };
+
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("touchstart", onPointer, { capture: true, passive: true });
+}
+
+function canHoverWithFinePointer() {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return true;
+    }
+    try {
+        return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    } catch {
+        return true;
+    }
+}
+
+function isKeyboardModalityActive() {
+    if (typeof document === "undefined") return false;
+    return document.documentElement.getAttribute("data-input-modality") === "keyboard";
+}
 
 /**
  * Caller-theming design system variants.
@@ -187,9 +229,11 @@ function TooltipPortalPopup({
                 left: `${coords.left}px`,
                 opacity: coords.isCalculated ? 1 : 0,
                 pointerEvents: "none",
-                zIndex: 9999,
+                zIndex: 200,
+                whiteSpace: "normal",
+                overflowWrap: "anywhere",
             }}
-            className={`max-w-xs sm:max-w-sm rounded-lg px-2.5 py-1.5 text-xs font-medium transition-opacity duration-150 select-none ${activeTheme.popup} ${className}`}
+            className={`max-w-xs sm:max-w-sm rounded-lg px-2.5 py-1.5 text-xs font-medium transition-opacity duration-150 select-none whitespace-normal ${activeTheme.popup} ${className}`}
         >
             <div className={`relative z-10 ${contentClassName}`}>{content}</div>
             <TooltipArrow
@@ -211,7 +255,7 @@ function TooltipPortalPopup({
  * 2. Viewport-aware: automatically detects top/bottom/left/right collisions, flips when necessary, and clamps within screen bounds.
  * 3. Themed to caller: supports standard variants (navbar, footer, admin, settings, event, light, dark) plus custom class overrides.
  * 4. Accessible: supports keyboard focus/blur, Escape key dismissal, role="tooltip", and aria-describedby binding.
- * 5. Touch-friendly: mobile tap activation without interfering with underlying button or link clicks.
+ * 5. Input-modality gated: pairs `(hover: hover) and (pointer: fine)` with `html[data-input-modality]` so touch taps never leave stuck tooltips.
  */
 export default function Tooltip({
     children,
@@ -239,43 +283,20 @@ export default function Tooltip({
     const triggerRef = useRef(null);
     const tooltipRef = useRef(null);
     const showTimerRef = useRef(null);
-    const touchTimeoutRef = useRef(null);
     const generatedId = useId();
     const tooltipId = id || `tooltip-${generatedId}`;
 
     const activeTheme = THEME_VARIANTS[variant] || THEME_VARIANTS.default;
 
-    const calculatePosition = useCallback(() => {
-        if (!triggerRef.current || !tooltipRef.current) return;
-        const triggerRect = triggerRef.current.getBoundingClientRect();
-        const tooltipRect = tooltipRef.current.getBoundingClientRect();
-        setCoords(computeTooltipPosition(triggerRect, tooltipRect, placement));
-    }, [placement]);
-
-    // Recalculate position whenever open or when window scrolls/resizes
     useEffect(() => {
-        if (!isOpen) return;
+        initInputModalityTracking();
+    }, []);
 
-        calculatePosition();
-
-        const handleScrollOrResize = () => calculatePosition();
-        window.addEventListener("scroll", handleScrollOrResize, true);
-        window.addEventListener("resize", handleScrollOrResize);
-
-        const handleKeyDown = (e) => {
-            if (e.key === "Escape") {
-                setIsOpen(false);
-                setCoords((prev) => (prev.isCalculated ? { ...prev, isCalculated: false } : prev));
-            }
-        };
-        window.addEventListener("keydown", handleKeyDown);
-
-        return () => {
-            window.removeEventListener("scroll", handleScrollOrResize, true);
-            window.removeEventListener("resize", handleScrollOrResize);
-            window.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [isOpen, calculatePosition]);
+    const hideTooltip = useCallback(() => {
+        clearTimeout(showTimerRef.current);
+        setIsOpen(false);
+        setCoords((prev) => (prev.isCalculated ? { ...prev, isCalculated: false } : prev));
+    }, []);
 
     const showTooltip = useCallback(() => {
         if (disabled || !content) return;
@@ -287,29 +308,74 @@ export default function Tooltip({
         }
     }, [disabled, content, delay]);
 
-    const hideTooltip = useCallback(() => {
-        clearTimeout(showTimerRef.current);
-        clearTimeout(touchTimeoutRef.current);
-        setIsOpen(false);
-        setCoords((prev) => (prev.isCalculated ? { ...prev, isCalculated: false } : prev));
-    }, []);
+    const handlePointerEnter = useCallback(
+        (e) => {
+            if (e?.pointerType === "touch" || !canHoverWithFinePointer()) return;
+            showTooltip();
+        },
+        [showTooltip]
+    );
 
-    const handleTouchStart = useCallback(() => {
-        if (disabled || !content) return;
-        setIsOpen((prev) => {
-            const next = !prev;
-            if (next) {
-                clearTimeout(touchTimeoutRef.current);
-                touchTimeoutRef.current = setTimeout(() => {
-                    setIsOpen(false);
-                    setCoords((c) => (c.isCalculated ? { ...c, isCalculated: false } : c));
-                }, 2500);
-            } else {
-                setCoords((c) => (c.isCalculated ? { ...c, isCalculated: false } : c));
+    const handleMouseEnter = useCallback(() => {
+        if (!canHoverWithFinePointer()) return;
+        showTooltip();
+    }, [showTooltip]);
+
+    const handleFocusCapture = useCallback(() => {
+        if (!isKeyboardModalityActive()) return;
+        showTooltip();
+    }, [showTooltip]);
+
+    const calculatePosition = useCallback(() => {
+        if (!triggerRef.current || !tooltipRef.current) return;
+        const triggerRect = triggerRef.current.getBoundingClientRect();
+        const tooltipRect = tooltipRef.current.getBoundingClientRect();
+        setCoords(computeTooltipPosition(triggerRect, tooltipRect, placement));
+    }, [placement]);
+
+    useEffect(() => {
+        if (isOpen) {
+            notifyOverlayOpened(tooltipId, hideTooltip);
+        } else {
+            notifyOverlayClosed(tooltipId);
+        }
+        return () => notifyOverlayClosed(tooltipId);
+    }, [isOpen, tooltipId, hideTooltip]);
+
+    // Recalculate position whenever open or when window scrolls/resizes, and dismiss on pointerdown/Escape
+    useEffect(() => {
+        if (!isOpen) return;
+
+        calculatePosition();
+
+        const handleScrollOrResize = () => calculatePosition();
+        window.addEventListener("scroll", handleScrollOrResize, true);
+        window.addEventListener("resize", handleScrollOrResize);
+        window.visualViewport?.addEventListener("resize", handleScrollOrResize);
+
+        const handleKeyDown = (e) => {
+            if (e.key === "Escape") {
+                e.preventDefault();
+                hideTooltip();
             }
-            return next;
-        });
-    }, [disabled, content]);
+        };
+        const handlePointerDown = () => {
+            hideTooltip();
+        };
+
+        window.addEventListener("keydown", handleKeyDown, true);
+        document.addEventListener("pointerdown", handlePointerDown, true);
+
+        return () => {
+            window.removeEventListener("scroll", handleScrollOrResize, true);
+            window.removeEventListener("resize", handleScrollOrResize);
+            window.visualViewport?.removeEventListener("resize", handleScrollOrResize);
+            window.removeEventListener("keydown", handleKeyDown, true);
+            document.removeEventListener("pointerdown", handlePointerDown, true);
+        };
+    }, [isOpen, calculatePosition, hideTooltip]);
+
+    useEffect(() => () => clearTimeout(showTimerRef.current), []);
 
     if (!content || disabled) {
         return children;
@@ -318,11 +384,12 @@ export default function Tooltip({
     return (
         <span
             ref={triggerRef}
-            onMouseEnter={showTooltip}
+            onPointerEnter={handlePointerEnter}
+            onPointerLeave={hideTooltip}
+            onMouseEnter={handleMouseEnter}
             onMouseLeave={hideTooltip}
-            onFocusCapture={showTooltip}
+            onFocusCapture={handleFocusCapture}
             onBlurCapture={hideTooltip}
-            onTouchStart={handleTouchStart}
             aria-describedby={isOpen ? tooltipId : undefined}
             className={wrapperClassName ? (wrapperClassName.includes("flex") || wrapperClassName.includes("block") || wrapperClassName.includes("inline") ? wrapperClassName : `inline-flex items-center ${wrapperClassName}`) : "inline-flex items-center"}
         >
@@ -410,13 +477,13 @@ export function GlobalTooltip({ delay = 60 }) {
         activeTargetRef.current = null;
         setActiveTarget(null);
         setCoords((prev) => ({ ...prev, isCalculated: false }));
+        notifyOverlayClosed(tooltipId);
     }, [tooltipId]);
 
     const activateElement = useCallback(
         (targetEl) => {
             if (!targetEl || !(targetEl instanceof Element)) return;
 
-            // Climb up to find nearest [data-tooltip] or [title]:not(iframe)
             let cursor = targetEl;
             let foundEl = null;
             let foundText = null;
@@ -441,18 +508,20 @@ export function GlobalTooltip({ delay = 60 }) {
 
             timerRef.current = setTimeout(() => {
                 if (activeTargetRef.current !== foundEl || !foundEl.isConnected) return;
+                notifyOverlayOpened(tooltipId, clearActive);
                 foundEl.setAttribute("aria-describedby", tooltipId);
                 setTooltipState({ content: foundText, variant, placement });
                 setActiveTarget(foundEl);
             }, delay);
         },
-        [delay, tooltipId]
+        [delay, tooltipId, clearActive]
     );
 
     useEffect(() => {
         if (typeof document === "undefined") return;
 
-        // Sweep any initial native title attributes (except iframe) into data-tooltip
+        initInputModalityTracking();
+
         const sweepTitles = (root = document) => {
             if (!root?.querySelectorAll) return;
             root.querySelectorAll("[title]:not(iframe)").forEach((el) => {
@@ -484,6 +553,7 @@ export function GlobalTooltip({ delay = 60 }) {
         });
 
         const handleMouseOver = (e) => {
+            if (!canHoverWithFinePointer()) return;
             const el = e.target instanceof Element ? e.target : null;
             if (!el) return;
             const match = el.closest("[data-tooltip], [title]:not(iframe)");
@@ -505,6 +575,7 @@ export function GlobalTooltip({ delay = 60 }) {
         };
 
         const handleFocusIn = (e) => {
+            if (!isKeyboardModalityActive()) return;
             const el = e.target instanceof Element ? e.target : null;
             if (!el) return;
             const match = el.closest("[data-tooltip], [title]:not(iframe)");
@@ -515,26 +586,38 @@ export function GlobalTooltip({ delay = 60 }) {
             clearActive();
         };
 
+        const handlePointerDown = () => {
+            if (activeTargetRef.current) {
+                clearActive();
+            }
+        };
+
         const handleKeyDown = (e) => {
-            if (e.key === "Escape") clearActive();
+            if (e.key === "Escape" && activeTargetRef.current) {
+                e.preventDefault();
+                clearActive();
+            }
         };
 
         document.addEventListener("mouseover", handleMouseOver, true);
         document.addEventListener("mouseout", handleMouseOut, true);
         document.addEventListener("focusin", handleFocusIn, true);
         document.addEventListener("focusout", handleFocusOut, true);
-        window.addEventListener("keydown", handleKeyDown);
+        document.addEventListener("pointerdown", handlePointerDown, true);
+        window.addEventListener("keydown", handleKeyDown, true);
 
         return () => {
             observer.disconnect();
             clearTimeout(timerRef.current);
+            notifyOverlayClosed(tooltipId);
             document.removeEventListener("mouseover", handleMouseOver, true);
             document.removeEventListener("mouseout", handleMouseOut, true);
             document.removeEventListener("focusin", handleFocusIn, true);
             document.removeEventListener("focusout", handleFocusOut, true);
-            window.removeEventListener("keydown", handleKeyDown);
+            document.removeEventListener("pointerdown", handlePointerDown, true);
+            window.removeEventListener("keydown", handleKeyDown, true);
         };
-    }, [activateElement, clearActive]);
+    }, [activateElement, clearActive, tooltipId]);
 
     useEffect(() => {
         if (!activeTarget || !tooltipRef.current) return;
@@ -552,9 +635,11 @@ export function GlobalTooltip({ delay = 60 }) {
         updatePos();
         window.addEventListener("scroll", updatePos, true);
         window.addEventListener("resize", updatePos);
+        window.visualViewport?.addEventListener("resize", updatePos);
         return () => {
             window.removeEventListener("scroll", updatePos, true);
             window.removeEventListener("resize", updatePos);
+            window.visualViewport?.removeEventListener("resize", updatePos);
         };
     }, [activeTarget, tooltipState, clearActive]);
 

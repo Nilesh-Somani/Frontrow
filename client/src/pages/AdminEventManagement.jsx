@@ -484,7 +484,7 @@ export default function AdminEventManagement() {
                                     const thumbUrl = resolveMediaUrl(
                                         e.images?.card?.url || e.images?.cover?.url
                                     );
-                                    const showThumb = Boolean(thumbUrl) && !brokenImages[e._id];
+                                    const showThumb = Boolean(thumbUrl) && !brokenImages[thumbUrl];
                                     const locInfo = getEventLocationInfo(e);
                                     const priceRange = getTicketPriceRange(e, currency, language);
                                     const organizer = getOrganizerDisplay(e);
@@ -656,7 +656,9 @@ export default function AdminEventManagement() {
                                                 </span>
                                                 {rejectionNote && e.approvalStatus === "rejected" && (
                                                     <p
-                                                        title={rejectionNote}
+                                                        data-tooltip={rejectionNote}
+                                                        data-tooltip-variant="admin"
+                                                        aria-label={rejectionNote}
                                                         className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 max-w-[96px] truncate"
                                                     >
                                                         {rejectionNote}
@@ -773,14 +775,14 @@ export default function AdminEventManagement() {
             >
                 {previewEvent && previewLocation && (
                     <div className="space-y-5 text-sm">
-                        {previewBannerUrl && !brokenImages[`preview_${previewEvent._id}`] && (
+                        {previewBannerUrl && !brokenImages[previewBannerUrl] && (
                             <img
                                 src={previewBannerUrl}
                                 alt={previewEvent.title}
                                 onError={() =>
                                     setBrokenImages((prev) => ({
                                         ...prev,
-                                        [`preview_${previewEvent._id}`]: true,
+                                        [previewBannerUrl]: true,
                                     }))
                                 }
                                 className="w-full h-44 sm:h-52 object-cover rounded-xl border border-gray-200 dark:border-gray-700"

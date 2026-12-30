@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useId, useCallback, forwardRef } from "react";
 import { createPortal } from "react-dom";
+import FormFieldError from "../ui/FormFieldError";
+import { notifyOverlayOpened, notifyOverlayClosed } from "../utils/overlayCoordinator";
 
 const SEARCH_THRESHOLD = 20;
 
@@ -242,6 +244,7 @@ const Dropdown = forwardRef(function Dropdown(
 ) {
     const [open, setOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
+    const [validationError, setValidationError] = useState("");
     const [floatingCoords, setFloatingCoords] = useState({
         top: "auto",
         bottom: "auto",
@@ -265,8 +268,12 @@ const Dropdown = forwardRef(function Dropdown(
     const listboxId = useId();
     const generatedId = useId();
     const selectId = id || (name ? `select-${name}` : `dropdown-${generatedId}`);
+    const errorId = `${selectId}-error`;
+    const descriptionId = `${selectId}-desc`;
+    const overlayId = `dropdown-${generatedId}`;
 
     const isEmptyValue = value === "" || value === null || value === undefined;
+    const activeError = error || validationError;
     const isValueSelected = (optVal) =>
         optVal === value || (isEmptyValue && (optVal === "" || optVal === "all"));
 
@@ -404,6 +411,19 @@ const Dropdown = forwardRef(function Dropdown(
         });
     }, [direction, align]);
 
+    // Clear internal validation error once a valid value is selected
+    useEffect(() => {
+        if (!isEmptyValue && validationError) {
+            setValidationError("");
+        }
+    }, [isEmptyValue, validationError]);
+
+    const closeMenu = useCallback(() => {
+        setOpen(false);
+        setHighlightedIndex(-1);
+        setSearchTerm("");
+    }, []);
+
     // Automatically scroll highlighted option into view internally without window scroll
     useEffect(() => {
         if (open && highlightedIndex >= 0 && optionRefs.current[highlightedIndex] && listRef.current) {
@@ -430,11 +450,19 @@ const Dropdown = forwardRef(function Dropdown(
             const targetIdx = (selIdx >= 0 && !cleanOptions[selIdx]?.disabled) ? selIdx : firstEnabled;
             openMenuWithHighlight(targetIdx >= 0 ? targetIdx : 0);
         } else {
-            setOpen(false);
-            setHighlightedIndex(-1);
-            setSearchTerm("");
+            closeMenu();
         }
     };
+
+    // Coordinate mutual exclusion with other floating overlays
+    useEffect(() => {
+        if (open) {
+            notifyOverlayOpened(overlayId, closeMenu);
+        } else {
+            notifyOverlayClosed(overlayId);
+        }
+        return () => notifyOverlayClosed(overlayId);
+    }, [open, overlayId, closeMenu]);
 
     // Filter options based on search term
     const filteredOptions = cleanOptions.filter((opt) => {
@@ -447,48 +475,51 @@ const Dropdown = forwardRef(function Dropdown(
 
     const displayedOptions = filteredOptions.slice(0, 100);
 
-    // Recalculate position on window resize or scroll when open
+    // Recalculate position on window/visualViewport resize or scroll when open
     useEffect(() => {
         if (!open) return;
 
         const handleScrollOrResize = () => updatePosition();
         window.addEventListener("resize", handleScrollOrResize);
         window.addEventListener("scroll", handleScrollOrResize, true);
+        window.visualViewport?.addEventListener("resize", handleScrollOrResize);
+        window.visualViewport?.addEventListener("scroll", handleScrollOrResize);
 
         return () => {
             window.removeEventListener("resize", handleScrollOrResize);
             window.removeEventListener("scroll", handleScrollOrResize, true);
+            window.visualViewport?.removeEventListener("resize", handleScrollOrResize);
+            window.visualViewport?.removeEventListener("scroll", handleScrollOrResize);
         };
     }, [open, updatePosition]);
 
-    // Close on click outside (both trigger container and portal popup) and escape
+    // Close on outside pointerdown and capture-phase Escape
     useEffect(() => {
+        if (!open) return;
+
         const handleClickOutside = (e) => {
             const inContainer = containerRef.current?.contains(e.target);
             const inPopup = popupRef.current?.contains(e.target);
             if (!inContainer && !inPopup) {
-                setOpen(false);
-                setHighlightedIndex(-1);
-                setSearchTerm("");
+                closeMenu();
             }
         };
 
         const handleKeyDown = (e) => {
-            if (e.key === "Escape" && open) {
-                setOpen(false);
-                setHighlightedIndex(-1);
-                setSearchTerm("");
+            if (e.key === "Escape") {
+                e.preventDefault();
+                closeMenu();
                 buttonRef.current?.focus({ preventScroll: true });
             }
         };
 
-        document.addEventListener("mousedown", handleClickOutside);
-        document.addEventListener("keydown", handleKeyDown);
+        document.addEventListener("pointerdown", handleClickOutside, true);
+        document.addEventListener("keydown", handleKeyDown, true);
         return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
-            document.removeEventListener("keydown", handleKeyDown);
+            document.removeEventListener("pointerdown", handleClickOutside, true);
+            document.removeEventListener("keydown", handleKeyDown, true);
         };
-    }, [open]);
+    }, [open, closeMenu]);
 
     // Keyboard navigation handler (shared between trigger button and search input)
     const handleTriggerKeyDown = (e) => {
@@ -532,10 +563,11 @@ const Dropdown = forwardRef(function Dropdown(
                 e.preventDefault();
                 const opt = displayedOptions[highlightedIndex];
                 if (!opt.disabled) {
+                    if (opt.value !== "" && opt.value !== null && opt.value !== undefined) {
+                        setValidationError("");
+                    }
                     onChange?.(opt.value, opt);
-                    setOpen(false);
-                    setHighlightedIndex(-1);
-                    setSearchTerm("");
+                    closeMenu();
                     buttonRef.current?.focus({ preventScroll: true });
                 }
             } else if (!open) {
@@ -545,16 +577,12 @@ const Dropdown = forwardRef(function Dropdown(
         } else if (e.key === "Escape") {
             if (open) {
                 e.preventDefault();
-                setOpen(false);
-                setHighlightedIndex(-1);
-                setSearchTerm("");
+                closeMenu();
                 buttonRef.current?.focus({ preventScroll: true });
             }
         } else if (e.key === "Tab") {
             if (open) {
-                setOpen(false);
-                setHighlightedIndex(-1);
-                setSearchTerm("");
+                closeMenu();
             }
         }
     };
@@ -566,16 +594,23 @@ const Dropdown = forwardRef(function Dropdown(
         open && highlightedIndex >= 0 && displayedOptions[highlightedIndex]
             ? `${listboxId}-option-${highlightedIndex}`
             : undefined;
+    const describedByIds =
+        [
+            activeError ? errorId : null,
+            !activeError && description ? descriptionId : null,
+        ]
+            .filter(Boolean)
+            .join(" ") || undefined;
 
     /**
      * Build the portal popup inline styles from floatingCoords.
      * Uses position:fixed to escape ALL ancestor overflow/clip/transform constraints.
-     * z-index 9999 keeps it above modals (z-50), overlays (z-40), and navbars (z-50).
+     * z-index 180 layers portaled menus strictly above stacked modals (110+) and below tooltips (200).
      */
     const popupInlineStyle = floatingCoords.isReady
         ? {
               position: "fixed",
-              zIndex: 9999,
+              zIndex: 180,
               top: floatingCoords.top !== "auto" ? floatingCoords.top : "auto",
               bottom: floatingCoords.bottom !== "auto" ? floatingCoords.bottom : "auto",
               left: floatingCoords.left !== "auto" ? floatingCoords.left : "auto",
@@ -587,17 +622,17 @@ const Dropdown = forwardRef(function Dropdown(
               display: "flex",
               flexDirection: "column",
           }
-        : { visibility: "hidden", position: "fixed", zIndex: 9999, display: "flex", flexDirection: "column" };
+        : { visibility: "hidden", position: "fixed", zIndex: 180, display: "flex", flexDirection: "column" };
 
     // Portal popup markup — fully self-contained with explicit styles/classes
     // (does NOT rely on CSS inheritance since it's outside the caller DOM tree)
     const popupMarkup = open ? (
         <div
             ref={popupRef}
+            data-dialog-portal="true"
             className={finalPopupClass}
             style={popupInlineStyle}
             role="presentation"
-            onMouseDown={(e) => e.stopPropagation()}
         >
             {isSearchable && (
                 <div className={finalSearchWrapperClass}>
@@ -659,10 +694,11 @@ const Dropdown = forwardRef(function Dropdown(
                                     disabled={opt.disabled}
                                     onClick={() => {
                                         if (opt.disabled) return;
+                                        if (opt.value !== "" && opt.value !== null && opt.value !== undefined) {
+                                            setValidationError("");
+                                        }
                                         onChange?.(opt.value, opt);
-                                        setOpen(false);
-                                        setHighlightedIndex(-1);
-                                        setSearchTerm("");
+                                        closeMenu();
                                         buttonRef.current?.focus({ preventScroll: true });
                                     }}
                                     onMouseEnter={() => setHighlightedIndex(index)}
@@ -688,22 +724,43 @@ const Dropdown = forwardRef(function Dropdown(
     ) : null;
 
     return (
-        <div className={`flex flex-col ${width} ${className}`.trim()} {...rest}>
+        <div data-custom-field="dropdown" className={`flex flex-col ${width} ${className}`.trim()} {...rest}>
             {label && (
                 <label
                     htmlFor={selectId}
                     className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
                 >
-                    {label}
-                    {required && <span className="text-red-500 ml-1">*</span>}
+                    {String(label).replace(/\s*\*$/, "")}
+                    {(required || String(label).trim().endsWith("*")) && (
+                        <span className="text-red-500 ml-1">*</span>
+                    )}
                 </label>
             )}
 
             {description && (
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1.5">{description}</p>
+                <p id={descriptionId} className="text-xs text-gray-500 dark:text-gray-400 mb-1.5">{description}</p>
             )}
 
             <div ref={containerRef} className="relative w-full">
+                {(name || required) && (
+                    <input
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        name={name}
+                        value={isEmptyValue ? "" : String(value)}
+                        required={required}
+                        disabled={disabled}
+                        onChange={() => {}}
+                        onInvalid={(e) => {
+                            e.preventDefault();
+                            const cleanLbl = String(label || name || placeholder || "Selection")
+                                .replace(/\s*\*$/, "")
+                                .trim();
+                            setValidationError(`${cleanLbl} is required`);
+                        }}
+                        className="sr-only pointer-events-none absolute inset-x-0 bottom-0 h-px w-full opacity-0"
+                    />
+                )}
                 <button
                     ref={(node) => {
                         buttonRef.current = node;
@@ -720,11 +777,13 @@ const Dropdown = forwardRef(function Dropdown(
                     aria-expanded={open}
                     aria-controls={open ? listboxId : undefined}
                     aria-activedescendant={activeDescendantId}
-                    aria-invalid={Boolean(error)}
+                    aria-invalid={Boolean(activeError)}
+                    aria-required={required || undefined}
+                    aria-describedby={describedByIds}
                     className={`
                         ${finalTriggerClass}
                         ${Icon ? "pl-10" : ""}
-                        ${error ? "border-red-400 focus:border-red-500 focus:ring-red-100" : ""}
+                        ${activeError ? "border-red-400 dark:border-red-700 focus:border-red-500 focus:ring-red-100" : ""}
                         ${disabled ? "opacity-50 cursor-not-allowed" : ""}
                     `.trim()}
                 >
@@ -746,9 +805,7 @@ const Dropdown = forwardRef(function Dropdown(
                 {typeof document !== "undefined" && createPortal(popupMarkup, document.body)}
             </div>
 
-            {error && (
-                <p className="text-xs text-red-600 mt-1.5 font-medium">{error}</p>
-            )}
+            {activeError && <FormFieldError id={errorId} message={activeError} />}
         </div>
     );
 });

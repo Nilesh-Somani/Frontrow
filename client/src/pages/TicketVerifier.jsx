@@ -518,7 +518,7 @@ export default function TicketVerifier() {
         OUTCOME_STYLES[verifyResult?.outcome] || OUTCOME_STYLES.INVALID_QR_TOKEN;
 
     return (
-        <main className="py-8 pb-16 min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors">
+        <div className="py-8 pb-16 min-h-dvh bg-gray-50 dark:bg-gray-900 transition-colors">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
                 {/* Header */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -826,7 +826,7 @@ export default function TicketVerifier() {
                             {/* TAB 2: UPLOAD QR IMAGE */}
                             {activeTab === "upload" && (
                                 <div className="space-y-4">
-                                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-purple-300 dark:border-purple-700 rounded-2xl p-10 text-center bg-purple-50/40 dark:bg-purple-950/20 hover:bg-purple-50 dark:hover:bg-purple-950/30 transition cursor-pointer">
+                                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-purple-300 dark:border-purple-700 rounded-2xl p-10 text-center bg-purple-50/40 dark:bg-purple-950/20 hover:bg-purple-50 dark:hover:bg-purple-950/30 focus-within:ring-2 focus-within:ring-purple-500 focus-within:border-purple-500 transition cursor-pointer">
                                         <ImageIcon size={36} className="text-purple-600 dark:text-purple-400 mb-3" />
                                         <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                                             Upload Ticket QR Screenshot or Photo
@@ -1304,6 +1304,6 @@ export default function TicketVerifier() {
                     onClose={() => setToast(null)}
                 />
             )}
-        </main>
+        </div>
     );
 }

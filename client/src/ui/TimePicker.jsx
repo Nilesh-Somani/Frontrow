@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { TimeIcon } from "../components/Icon";
 import FormFieldError from "./FormFieldError";
+import { notifyOverlayOpened, notifyOverlayClosed } from "../utils/overlayCoordinator";
 import {
     computeAdaptivePopoverMetrics,
     parseTimeValue,
@@ -212,6 +213,19 @@ const TimePicker = forwardRef(function TimePicker(
         };
     }, [open, updatePosition]);
 
+    const closePicker = useCallback(() => {
+        setOpen(false);
+    }, []);
+
+    useEffect(() => {
+        if (open) {
+            notifyOverlayOpened(dialogId, closePicker);
+        } else {
+            notifyOverlayClosed(dialogId);
+        }
+        return () => notifyOverlayClosed(dialogId);
+    }, [open, dialogId, closePicker]);
+
     useEffect(() => {
         if (!open) return;
 
@@ -226,30 +240,30 @@ const TimePicker = forwardRef(function TimePicker(
             }
         }, 0);
 
-        const handleMouseDown = (e) => {
+        const handlePointerDown = (e) => {
             const inTrigger = containerRef.current?.contains(e.target);
             const inPopup = popupRef.current?.contains(e.target);
             if (!inTrigger && !inPopup) {
-                setOpen(false);
+                closePicker();
             }
         };
 
         const handleKeyDown = (e) => {
             if (e.key === "Escape") {
                 e.preventDefault();
-                setOpen(false);
+                closePicker();
                 triggerRef.current?.focus({ preventScroll: true });
             }
         };
 
-        document.addEventListener("mousedown", handleMouseDown);
-        document.addEventListener("keydown", handleKeyDown);
+        document.addEventListener("pointerdown", handlePointerDown, true);
+        document.addEventListener("keydown", handleKeyDown, true);
         return () => {
             clearTimeout(focusTimer);
-            document.removeEventListener("mousedown", handleMouseDown);
-            document.removeEventListener("keydown", handleKeyDown);
+            document.removeEventListener("pointerdown", handlePointerDown, true);
+            document.removeEventListener("keydown", handleKeyDown, true);
         };
-    }, [open]);
+    }, [open, closePicker]);
 
     const emitChange = useCallback(
         (nextTime24, originalEvent) => {
@@ -329,7 +343,7 @@ const TimePicker = forwardRef(function TimePicker(
     const popupStyle = floatingCoords.isReady
         ? {
               position: "fixed",
-              zIndex: 9999,
+              zIndex: 180,
               top: floatingCoords.top !== "auto" ? `${floatingCoords.top}px` : "auto",
               bottom:
                   floatingCoords.bottom !== "auto"
@@ -344,7 +358,7 @@ const TimePicker = forwardRef(function TimePicker(
           }
         : {
               position: "fixed",
-              zIndex: 9999,
+              zIndex: 180,
               visibility: "hidden",
               width: `${POPUP_WIDTH}px`,
               display: "flex",
@@ -359,8 +373,8 @@ const TimePicker = forwardRef(function TimePicker(
             tabIndex={-1}
             aria-modal="false"
             aria-label={label ? `Choose ${label}` : "Choose time"}
+            data-dialog-portal="true"
             style={popupStyle}
-            onMouseDown={(e) => e.stopPropagation()}
             className={`rounded-xl overflow-hidden select-none bg-white dark:bg-gray-850 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 shadow-2xl ring-1 ring-black/5 dark:ring-white/10 ${popupClassName}`.trim()}
         >
             {/* Header */}

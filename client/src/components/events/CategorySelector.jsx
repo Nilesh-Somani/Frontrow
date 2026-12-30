@@ -10,7 +10,7 @@ import {
 import {
     filterCategoriesByQuery,
 } from "../../utils/categoryUtils";
-import { Input, MultiSelect } from "../../ui";
+import { FileUpload, Input, MultiSelect } from "../../ui";
 import { AddIcon, ImageIcon, DeleteIcon } from "../Icon";
 
 /**
@@ -81,9 +81,11 @@ export default function CategorySelector({
         }
     };
 
-    const handleCustomIconUpload = async (e) => {
-        const file = e.target.files?.[0];
-        e.target.value = "";
+    const handleCustomIconUpload = async (fileOrEvent) => {
+        const file = fileOrEvent instanceof File ? fileOrEvent : fileOrEvent?.target?.files?.[0];
+        if (fileOrEvent?.target) {
+            fileOrEvent.target.value = "";
+        }
         if (!file) return;
         setCustomError("");
         setIconUploading(true);
@@ -381,17 +383,19 @@ export default function CategorySelector({
 
                     {/* Custom Category Icon Image Uploader */}
                     <div className="flex flex-wrap items-center gap-3 text-xs">
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-750 cursor-pointer font-medium transition">
-                            <ImageIcon size={14} />
-                            <span>{iconUploading ? "Uploading icon..." : "Upload Category Icon Image (Optional)"}</span>
-                            <input
-                                type="file"
+                        <div className="min-w-[240px] flex-1">
+                            <FileUpload
                                 accept="image/*"
+                                showPreviews={false}
+                                icon={ImageIcon}
                                 disabled={iconUploading}
-                                onChange={handleCustomIconUpload}
-                                className="hidden"
+                                buttonLabel={iconUploading ? "Uploading icon..." : "Upload Icon"}
+                                placeholder="Category Icon Image (Optional)"
+                                onChange={(file) => {
+                                    if (file) handleCustomIconUpload(file);
+                                }}
                             />
-                        </label>
+                        </div>
 
                         {customIconUrl && (
                             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-purple-200 dark:border-purple-800">

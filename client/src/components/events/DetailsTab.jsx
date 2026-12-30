@@ -4,7 +4,7 @@ import SortableGalleryItem from "./SortableGalleryItem";
 import UploadBox from "./UploadBox";
 import { ImageIcon } from "../Icon";
 import Dropdown from "../Dropdown";
-import { DatePicker, TimePicker, Input, Checkbox, Toggle } from "../../ui";
+import { DatePicker, TimePicker, Input, Checkbox, Toggle, FileUpload } from "../../ui";
 import { COMPREHENSIVE_TIMEZONES } from "../../utils/preferenceDatasets";
 
 const DetailsTab = ({
@@ -35,7 +35,6 @@ const DetailsTab = ({
     galleryItems, setGalleryItems,
     handleGalleryImages,
     removeGalleryImageById,
-    galleryInputRef,
     today, nowMinutes, minEventDate,
     isScheduleTimeValid
 }) => {
@@ -453,33 +452,20 @@ const DetailsTab = ({
             </div>
 
             <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Optional Gallery Image(s)
-                </label>
-
-                <div className="border-2 border-dashed border-gray-300 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40 rounded-lg p-6 text-center">
-                    <ImageIcon className="mx-auto text-gray-400 dark:text-gray-500 mb-2" />
-                    <p className="text-gray-600 dark:text-gray-300 mb-2">
-                        Upload optional images (multiple allowed)
-                    </p>
-
-                    <input
-                        ref={galleryInputRef}
-                        type="file"
-                        multiple
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleGalleryImages(e.target.files)}
-                    />
-
-                    <button
-                        type="button"
-                        onClick={() => galleryInputRef.current.click()}
-                        className="rounded-lg border-2 border-purple-600 dark:border-purple-500 text-purple-600 dark:text-purple-400 px-4 py-2 text-sm hover:bg-purple-600 hover:text-white dark:hover:bg-purple-600 dark:hover:text-white cursor-pointer transition"
-                    >
-                        Choose Images
-                    </button>
-                </div>
+                <FileUpload
+                    label="Optional Gallery Image(s)"
+                    accept="image/*"
+                    multiple
+                    showPreviews={false}
+                    icon={ImageIcon}
+                    buttonLabel="Choose Images"
+                    placeholder="Upload optional images (multiple allowed)"
+                    onChange={(files) => {
+                        if (files && files.length) {
+                            handleGalleryImages(files);
+                        }
+                    }}
+                />
 
                 {galleryItems.length > 0 && (
                     <DndContext

@@ -16,7 +16,7 @@ export default function DataManagementLayout({
     onCategoriesUpdated = null,
 }) {
     const content = (
-        <main className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
 
                 {/* Header */}
@@ -54,7 +54,7 @@ export default function DataManagementLayout({
                 {/* Optional Server-Side Pagination */}
                 {pagination}
             </div>
-        </main>
+        </div>
     );
 
     if (adminShell) {
