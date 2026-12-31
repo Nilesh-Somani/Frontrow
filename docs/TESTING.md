@@ -7,8 +7,8 @@ This document outlines the testing methodologies, automated Node.js test suites,
 ## 1. Test Architecture Overview
 
 The verification strategy spans four layers:
-1. **Automated Backend Integration & Unit Tests (`server/tests/`):** 29 test files (129 tests) executed with Node.js's built-in test runner (`node --test --test-concurrency=1 tests/**/*.test.js`, `node:test`, `node:assert/strict`) against an isolated MongoDB test database (`eventdb_test` / `MONGO_URI_TEST`).
-2. **Automated Frontend Unit & Regression Tests (`client/tests/`):** 26 test files (129 tests) executed with `node --test tests/**/*.test.js` validating Redux slices, formatters, routing utilities, UI component contracts, i18n key parity, and security invariants.
+1. **Automated Backend Integration & Unit Tests (`server/tests/`):** 30 test files (139 tests) executed with Node.js's built-in test runner (`node --test --test-concurrency=1 tests/**/*.test.js`, `node:test`, `node:assert/strict`) against an isolated MongoDB test database (`eventdb_test` / `MONGO_URI_TEST`).
+2. **Automated Frontend Unit & Regression Tests (`client/tests/`):** 27 test files (135 tests) executed with `node --test tests/**/*.test.js` validating Redux slices, formatters, routing utilities, UI component contracts, i18n key parity, and security invariants.
 3. **Static Code Analysis & Linting (`client/`):** ESLint 9 (`npm run lint --prefix client`) validating React hooks, dependency arrays, and ES2024 standards with 0 errors and 0 warnings.
 4. **Production Bundle Compilation (`client/`):** `rolldown-vite v7.2.5` (`npm run build --prefix client`) verifying module bundling, vendor chunking, and CSS compilation.
 
@@ -91,9 +91,9 @@ npm test --prefix server
 ```
 **Observed Output:**
 ```text
-ℹ tests 129
+ℹ tests 139
 ℹ suites 0
-ℹ pass 129
+ℹ pass 139
 ℹ fail 0
 ℹ skipped 0
 ```
@@ -104,9 +104,9 @@ npm test --prefix client
 ```
 **Observed Output:**
 ```text
-ℹ tests 129
+ℹ tests 135
 ℹ suites 0
-ℹ pass 129
+ℹ pass 135
 ℹ fail 0
 ℹ skipped 0
 ```

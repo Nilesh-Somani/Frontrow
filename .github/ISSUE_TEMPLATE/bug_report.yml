@@ -1,0 +1,82 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Frontrow
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue in **Frontrow**! Please fill out the details below so we can reproduce and resolve it quickly.
+        If this is a security issue, **do not** open a public issue — report it privately via [GitHub Security Advisories](https://github.com/Nilesh-Somani/Frontrow/security/advisories/new).
+
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: A concise one-line description of the bug.
+      placeholder: e.g., Stripe checkout modal fails to redirect when currency is set to EUR
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      description: Which area of Frontrow is affected?
+      options:
+        - Booking & Tickets
+        - Payments (Razorpay/Stripe)
+        - Auth / 2FA / Passkeys
+        - Organizer Dashboard
+        - Admin / RBAC
+        - Gate Scanner
+        - UI / Accessibility
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Clear, numbered steps to reproduce the behavior.
+      placeholder: |
+        1. Navigate to '...'
+        2. Click on '...'
+        3. Submit / trigger '...'
+        4. Observe error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Describe what you expected to happen and what actually happened instead.
+      placeholder: |
+        **Expected:** ...
+        **Actual:** ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment / Browser
+      description: Specify browser, OS, deployment (local vs. Render), and Node/MongoDB version if running locally.
+      placeholder: |
+        - Deployment: Local / Render
+        - OS: e.g., Windows 11 / macOS 15 / Ubuntu 24.04
+        - Browser: e.g., Chrome 131 / Firefox 133 / Safari 18
+        - Node.js / MongoDB (if local): e.g., Node 22, MongoDB 7.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console / API Logs
+      description: Paste any relevant browser console errors, network responses, or server logs (redact all tokens/secrets).
+      render: shell
+    validations:
+      required: false

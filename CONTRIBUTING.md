@@ -94,10 +94,10 @@ Please keep all contributions aligned with the platform's core invariants:
 Both workspaces use Node.js's built-in test runner (`node:test` and `node:assert/strict`). Run all checks locally before opening a pull request:
 
 ```bash
-# 1. Backend test suite (29 suites, 129 tests — sequential against isolated test DB)
+# 1. Backend test suite (30 suites, 139 tests — sequential against isolated test DB)
 npm test --prefix server
 
-# 2. Frontend test suite (26 suites, 129 tests)
+# 2. Frontend test suite (27 suites, 135 tests)
 npm test --prefix client
 
 # 3. Frontend ESLint check (0 errors, 0 warnings expected)

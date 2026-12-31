@@ -1,0 +1,51 @@
+name: Feature Request
+description: Suggest a new feature or enhancement for Frontrow
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to improve **Frontrow**? Share the use case and proposed approach below.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: Describe the problem or limitation this feature would solve and who benefits from it.
+      placeholder: As an organizer/attendee/admin, I want ... so that ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working (UI, API, permissions, or workflow).
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      description: Which part of the platform does this touch?
+      options:
+        - Booking & Tickets
+        - Payments (Razorpay/Stripe)
+        - Auth / 2FA / Passkeys
+        - Organizer Dashboard
+        - Admin / RBAC
+        - Gate Scanner
+        - UI / Accessibility
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative solutions, workarounds, or trade-offs you have considered.
+    validations:
+      required: false

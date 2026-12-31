@@ -7,7 +7,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-6%2B-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Automated Tests](https://img.shields.io/badge/Automated%20Tests-258%20Passing-brightgreen)](docs/TESTING.md)
+[![Automated Tests](https://img.shields.io/badge/Automated%20Tests-274%20Passing-brightgreen)](docs/TESTING.md)
 [![CI](https://github.com/Nilesh-Somani/Frontrow/actions/workflows/ci.yml/badge.svg)](https://github.com/Nilesh-Somani/Frontrow/actions/workflows/ci.yml)
 [![Render Ready](https://img.shields.io/badge/Render-Ready-46E3B7?logo=render&logoColor=white)](render.yaml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -212,7 +212,7 @@ Frontrow/
 │   │   ├── utils/               # Route builders/loaders, theme, permissions, validation
 │   │   ├── App.jsx              # Root router (React Router v6) & theme listener
 │   │   └── main.jsx             # React entry point
-│   ├── tests/                   # 26 automated client test suites (`node:test`)
+│   ├── tests/                   # 27 automated client test suites (`node:test`)
 │   ├── .env.example             # Frontend environment template
 │   ├── package.json
 │   └── vite.config.js           # Rolldown manualChunks configuration
@@ -229,7 +229,7 @@ Frontrow/
 │   │   ├── utils/               # ApiError, ApiResponse, cookies, ticketCrypto, billingCrypto, PDF
 │   │   ├── app.js               # Express app, middleware, `/api` routes, optional SPA serving
 │   │   └── server.js            # HTTP server bootstrap, DB init & graceful shutdown
-│   ├── tests/                   # 29 automated backend test suites (`node:test`)
+│   ├── tests/                   # 30 automated backend test suites (`node:test`)
 │   ├── .env.example             # Backend environment template
 │   └── package.json
 ├── docs/                        # Architecture, API, database, security, wireframes & testing docs
@@ -369,13 +369,13 @@ flowchart TD
 
 ## Testing & Verification
 
-Both workspaces use Node's built-in test runner (`node:test` and `node:assert/strict`) with **55 test suites** and **258 passing tests** (`129` server + `129` client):
+Both workspaces use Node's built-in test runner (`node:test` and `node:assert/strict`) with **57 test suites** and **274 passing tests** (`139` server + `135` client):
 
 ```bash
-# Run backend test suite (29 suites, 129 tests — sequential execution against isolated test DB)
+# Run backend test suite (30 suites, 139 tests — sequential execution against isolated test DB)
 npm test --prefix server
 
-# Run frontend unit & regression tests (26 suites, 129 tests)
+# Run frontend unit & regression tests (27 suites, 135 tests)
 npm test --prefix client
 
 # Run frontend ESLint checks
